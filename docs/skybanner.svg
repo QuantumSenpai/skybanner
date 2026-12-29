@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="384" viewBox="0 0 1440 384" role="img" aria-labelledby="title desc">
+  <title id="title">Skybanner — Kolkata Circuit</title>
+  <desc id="desc">A gold and white racing wordmark beside the 4.52 kilometre course. Two lights trace the lap through eight gates.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; font-weight: 700 }
+    .runner { animation: lap 9s linear infinite }
+    .chaser { animation-delay: -8.24s }
+    .glint { animation: sweep 6s ease-in-out infinite }
+    @keyframes lap { to { stroke-dashoffset: -1000 } }
+    @keyframes sweep { 0%, 26% { transform: translateX(-300px) } 51%, 100% { transform: translateX(1020px) } }
+    @media (prefers-reduced-motion: reduce) { .runner, .glint { animation: none } .glint { display:none } }
+  </style>
+  <defs>
+    <linearGradient id="base" x2=".96" y2=".28">
+      <stop stop-color="#0b111a"/><stop offset=".64" stop-color="#101b28"/><stop offset="1" stop-color="#081018"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".27" y2="1">
+      <stop stop-color="#ffe56a"/><stop offset=".55" stop-color="#ffcd19"/><stop offset="1" stop-color="#ffab00"/>
+    </linearGradient>
+    <linearGradient id="shine">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".54" stop-color="#fff" stop-opacity=".66"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M0 36V0H36" fill="none" stroke="#334458" stroke-width="1"/>
+      <circle r="1.4" fill="#626f7d"/>
+    </pattern>
+    <pattern id="flag" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 0H10V10H0ZM10 10H20V20H10Z" fill="#fff"/>
+    </pattern>
+    <path id="slashes" d="M0 0H12L2 22H-10ZM18 0H30L20 22H8ZM36 0H48L38 22H26Z"/>
+    <!-- Nine custom letterforms on a 100-unit cap height. -->
+    <g id="sky">
+      <path d="M16 0H72V21H25V38H59L72 51V85L57 100H0V79H47V61H14L0 47V16Z"/>
+      <path transform="translate(78)" d="M0 0H25V37H30L49 0H77L49 48L75 100H46L30 60H25V100H0Z"/>
+      <path transform="translate(153)" d="M0 0H27L40 37L55 0H82L52 62V100H27V62Z"/>
+    </g>
+    <g id="banner" fill-rule="evenodd">
+      <path transform="translate(238)" d="M0 0H59L72 13V40L62 50L73 60V86L59 100H0ZM25 20V40H47V20ZM25 59V80H48V59Z"/>
+      <path transform="translate(314)" d="M0 100L18 0H64L82 100H55L53 83H29L26 100ZM32 63H50L44 21H39Z"/>
+      <path id="n" transform="translate(400)" d="M0 0H27L51 54V0H75V100H48L24 47V100H0Z"/>
+      <use xlink:href="#n" x="82"/>
+      <path transform="translate(564)" d="M0 0H65V21H25V39H60V59H25V79H65V100H0Z"/>
+      <path transform="translate(636)" d="M0 0H60L74 14V53L61 66L78 100H50L35 68H25V100H0ZM25 21V47H49V21Z"/>
+    </g>
+    <clipPath id="headline"><use xlink:href="#banner"/></clipPath>
+    <!-- Centreline sampled directly from src/circuit.ts. -->
+    <path id="lap" pathLength="1000" d="M1090 260 1090 251 1090 242 1090 234 1090 225 1090 216 1090 207 1091 199 1094 190 1098 183 1105 177 1111 171 1118 166 1123 158 1126 150 1128 142 1129 133 1128 124 1126 116 1123 108 1122 99 1123 90 1126 82 1131 75 1137 68 1144 63 1152 59 1160 56 1168 53 1176 50 1185 49 1194 48 1202 49 1211 51 1219 54 1227 57 1236 57 1244 54 1252 50 1260 47 1269 44 1277 42 1286 40 1294 40 1303 41 1311 45 1318 49 1325 55 1331 61 1336 69 1339 77 1340 86 1341 94 1341 103 1342 112 1342 121 1342 129 1342 138 1342 147 1342 156 1342 164 1341 173 1341 182 1342 191 1342 199 1343 208 1342 217 1341 226 1340 234 1338 243 1335 251 1331 259 1325 266 1319 271 1311 275 1303 279 1295 281 1286 282 1277 279 1270 275 1262 272 1253 270 1244 271 1236 272 1227 275 1220 280 1219 288 1222 297 1225 305 1227 313 1224 322 1219 329 1213 335 1205 338 1196 340 1188 341 1179 340 1171 337 1165 330 1160 323 1154 318 1145 319 1137 322 1129 324 1120 324 1112 321 1104 317 1098 311 1093 303 1091 295 1090 286 1089 278 1090 269Z"/>
+  </defs>
+  <path fill="url(#base)" d="M0 0H1440V384H0Z"/>
+  <g fill="#1a2839" opacity=".48" transform="skewX(-16)">
+    <path d="M165 0H235V384H165ZM252 0H262V384H252ZM766 0H861V384H766ZM884 0H901V384H884Z"/>
+  </g>
+  <path d="M1097 0H1440V384H989Z" fill="url(#grid)" opacity=".65"/>
+  <path d="M1095 0L987 384" stroke="#314355" stroke-width="2"/>
+  <path d="M1091 0L1067 86M1016 270L984 384" stroke="#ffc918" stroke-width="6"/>
+  <g transform="translate(85 64)">
+    <use xlink:href="#slashes" fill="#ffca17"/>
+    <text x="73" y="21" font-size="25" letter-spacing="4" fill="#e7edf4">KOLKATA CIRCUIT</text>
+    <path d="M388 1L381 22" stroke="#63748b" stroke-width="3"/>
+    <text x="415" y="21" font-size="25" letter-spacing="3" fill="#ffcb1a">4.52 KM</text>
+  </g>
+  <g transform="translate(101 124) skewX(-13) scale(1.213 1.32)">
+    <use xlink:href="#sky" fill="#f6f9fc"/>
+    <use xlink:href="#banner" fill="url(#gold)"/>
+    <g clip-path="url(#headline)"><path class="glint" d="M0 0H180V100H0Z" fill="url(#shine)"/></g>
+  </g>
+  <text x="74" y="321" font-size="26" letter-spacing="9" fill="#8ceafa">TAKE OVER THE CITY</text>
+  <path d="M545 312H929" stroke="#425769" stroke-width="2"/>
+  <path d="M833 312H929" stroke="#a8c0d2" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#lap" stroke="#020811" stroke-width="20"/>
+    <use xlink:href="#lap" stroke="#405267" stroke-width="12"/>
+    <use xlink:href="#lap" stroke="#192534" stroke-width="8"/>
+    <use xlink:href="#lap" stroke="#91aec3" stroke-width="2" stroke-dasharray="3 6"/>
+    <g fill="#edf4fa" stroke="#0c151f" stroke-width="3"><circle cx="1127" cy="149" r="6"/><circle cx="1170" cy="52" r="6"/><circle cx="1289" cy="40" r="6"/><circle cx="1342" cy="134" r="6"/><circle cx="1332" cy="256" r="6"/><circle cx="1222" cy="279" r="6"/><circle cx="1161" cy="324" r="6"/></g>
+    <path fill="url(#flag)" d="M1070 250H1110V270H1070Z"/>
+    <g class="runner chaser" stroke="#6decff">
+      <use xlink:href="#lap" stroke-width="12" stroke-dasharray="44 956" opacity=".24"/>
+      <use xlink:href="#lap" stroke-width="6" stroke-dasharray="44 956"/>
+    </g>
+    <g class="runner" stroke="#ffce19">
+      <use xlink:href="#lap" stroke-width="20" stroke-dasharray="48 952" opacity=".18"/>
+      <use xlink:href="#lap" stroke-width="8" stroke-dasharray="48 952"/>
+      <use xlink:href="#lap" stroke-width="11" stroke-dasharray="0 47 1 952" stroke="#ffedb0"/>
+    </g>
+  </g>
+</svg>
