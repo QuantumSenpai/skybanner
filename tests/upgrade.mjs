@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict'
+import R from '@dimforge/rapier3d-compat'
+import { Drive, tune, models } from '../src/drive.ts'
+import { road, leap, strips, jumps } from '../src/circuit.ts'
+import { Launch } from '../src/skills.ts'
+
+await R.init()
+const d = new Drive()
+function place(index, offset, speed, angle = 0) {
+  d.index = index
+  d.recover()
+  const r = road[index]
+  d.position.copy(r.at(offset, 0.59))
+  d.body.setTranslation(d.position, true)
+  d.yaw = r.yaw - angle
+  d.body.setRotation({ x: 0, y: Math.sin(d.yaw / 2), z: 0, w: Math.cos(d.yaw / 2) }, true)
+  d.body.setLinvel({ x: -Math.sin(d.yaw) * speed, y: 0, z: -Math.cos(d.yaw) * speed }, true)
+}
+
+for (const [index, angle, material] of [
+  [0, 0.18, 'concrete'],
+  [1040, 0.18, 'steel'],
+  [0, 1.5, 'concrete'],
+]) {
+  d.restart()
+  place(index, road[index].half - 1, 36, angle)
+  let contacts = 0,
+    shocks = 0,
+    scrape = 0
+  for (let j = 0; j < 45; j++) {
+    d.step(false, false, 0)
+    if (d.shock) shocks++
+    if (d.contact) {
+      contacts++
+      assert.equal(d.contact, material)
+      assert.ok(d.contactPoint.distanceTo(d.position) < 2.7)
+      assert.ok(Math.abs(d.normal.length() - 1) < 0.01)
+      scrape = Math.max(scrape, d.scrape)
+    }
+  }
+  assert.ok(contacts > 0)
+  assert.equal(shocks, 1)
+  if (angle < 1) assert.ok(d.speed > 28 && scrape > 0.6, 'glancing contact slides')
+  else assert.ok(d.speed < 3, 'frontal impact stops')
+}
+for (const edge of [180, 14, 13, 1]) {
+  const launch = new Launch()
+  while (launch.remaining) launch.step(launch.remaining <= edge)
+  assert.equal(launch.perfect, edge <= 13)
+}
+const skip = new Launch()
+skip.skip()
+assert.equal(skip.remaining, 60)
+
+const strip = strips[0]
+d.restart()
+place(strip - 3, 0, 31)
+for (let i = 0; i < 20; i++) d.step(true, false, 0)
+assert.equal(d.skills.assist, 0)
+d.restart()
+place(strip - 3, -road[strip].half * 0.75, 31)
+for (let i = 0; i < 20; i++) d.step(true, false, 0)
+assert.ok(d.skills.assist > 0 && d.speed > 32)
+place(strip - 3, -road[strip].half * 0.75, 31)
+for (let i = 0; i < 20; i++) d.step(true, false, 0)
+assert.equal(d.skills.assist, 0, 'no repeat reward')
+
+let previous = 0
+for (const speed of [35, 55, 68]) {
+  d.restart()
+  place(leap - 20, -5.85, speed)
+  let spin = 0,
+    air = 0
+  for (let i = 0; i < 280; i++) {
+    d.step(true, false, d.airborne > 0.04 ? 1 : 0, speed !== 35 && d.index === leap - 1)
+    spin = Math.max(spin, Math.abs(d.skills.spin))
+    air = Math.max(air, d.airborne)
+    if (d.landing) break
+  }
+  assert.ok(d.landing > 2 && air > 1 && d.index > previous)
+  previous = d.index
+  assert.ok(d.charge > tune.initialCharge)
+  if (speed >= 55) assert.ok(spin > 6.26)
+  assert.equal(d.skills.energy, speed === 35 ? 20 : 35)
+  const earned = d.charge
+  place(leap - 20, -5.85, speed)
+  for (let i = 0; i < 280 && !d.landing; i++) d.step(true, false, 0)
+  assert.equal(d.charge, earned, 'landing cannot be farmed')
+  console.log('Leap', speed, 'm/s', air.toFixed(2), 's airborne')
+}
+d.restart()
+assert.equal(d.skills.activate(), false)
+for (let i = 1; i <= 4; i++) {
+  d.skills.flow(d, i)
+  d.skills.flow(d, i)
+  assert.equal(d.skills.energy, 25 * i)
+}
+assert.ok(d.skills.activate())
+assert.ok(!d.skills.activate())
+const tank = d.charge
+for (let i = 0; i < 270; i++) d.step(true, false, 0, false, true)
+assert.equal(d.charge, tank)
+assert.equal(d.skills.burst, 0)
+assert.ok(d.speed > 80)
+d.restart()
+assert.equal(d.skills.energy, 0)
+
+for (const jump of jumps.filter((i) => i !== leap)) {
+  d.restart()
+  place(jump - 20, -5.96, 55)
+  let air = 0,
+    spin = 0
+  for (let i = 0; i < 180 && !d.landing; i++) {
+    d.step(true, false, d.airborne > 0.04 ? 1 : 0)
+    air = Math.max(air, d.airborne)
+    spin = Math.max(spin, Math.abs(d.skills.spin))
+  }
+  assert.ok(air > 1 && spin > 6.26, 'complete spin before landing at ' + jump)
+  assert.equal(d.skills.energy, 20, 'clean landing reward at ' + jump)
+}
+for (const spec of models) {
+  d.spec = spec
+  d.restart()
+  place(10, 0, 58)
+  d.skills.energy = 100
+  d.skills.activate()
+  const yaw = d.yaw
+  for (let i = 0; i < 18; i++) d.step(true, false, 1)
+  assert.ok(yaw - d.yaw > 0.06, 'steering remains responsive in burst')
+  const peak = d.speed
+  for (let i = 0; i < 15; i++) d.step(false, false, 0)
+  assert.ok(d.speed < peak, 'lifting throttle cuts thrust')
+  d.step(false, true, 0)
+  assert.equal(d.skills.burst, 0, 'brake cancels burst')
+}
+d.world.free()
+console.log('Contacts, launch, strip crossing, stunts, recovery and SKYBURST passed')

@@ -1,0 +1,77 @@
+import { SkyChain } from '../src/skychain.ts'
+import { Traffic } from '../src/traffic.ts'
+import assert from 'node:assert/strict'
+import R from '@dimforge/rapier3d-compat'
+import { Drive, tune, dt } from '../src/drive.ts'
+import { road, wrap } from '../src/circuit.ts'
+
+await R.init()
+assert.ok(
+  road.every((r) => Math.abs(r.right.length() - 1) < 1e-6),
+  'consistent road width at elevation',
+)
+const d = new Drive()
+const t = new Traffic(d.world)
+let hits = 0,
+  misses = 0
+const chain = new SkyChain()
+const flights = new Set()
+d.onEvent = (e) => {
+  chain.event(e, d.driftDistance)
+  if (e === 'nearMiss') misses++
+}
+let air = 0,
+  landing = 0
+let input = 0,
+  worst = 0,
+  maxCompression = 0,
+  peak = 0,
+  impacts = 0
+for (let j = 0; j < 10800 && !d.finished; j++) {
+  const r = road[d.index]
+  const x = d.position.clone().sub(r.p).dot(r.right)
+  const look = 9 + d.speed * 0.44
+  const target = road[wrap(d.index + Math.round(look / 2))].at(0)
+  const diff = target.sub(d.position)
+  const angle = Math.sin(d.yaw - Math.atan2(-diff.x, -diff.z))
+  const curvature = (2 * angle) / look
+  const steering = (curvature * tune.wheelbase * (1 + d.speed * d.speed * 0.0063)) / tune.maxSteer
+  let limit = 68
+  for (let n = 0; n < 84; n += 3) {
+    const curve = Math.abs(road[wrap(d.index + n)].curve)
+    limit = Math.min(limit, Math.sqrt(17 / curve + 4 * n * 10))
+  }
+  // A test driver tapping the same digital inputs as a keyboard player.
+  if (j % 2 === 0) input = Math.abs(steering) > 0.14 ? Math.sign(steering) : 0
+  t.before(d)
+  d.step(d.speed < limit, d.speed > limit + 1, input)
+  t.after(d)
+  chain.step(d.ticks, d.index, d.impact)
+  if (chain.flight) flights.add(chain.flight)
+  if (d.impact > 1) hits++
+  if (Math.abs(x) > r.half + 1) impacts++
+  worst = Math.max(worst, Math.abs(x))
+  peak = Math.max(peak, d.speed * 3.6)
+  air = Math.max(air, d.airborne)
+  landing = Math.max(landing, d.landing)
+  if (d.index < 1250 || d.index > 1340)
+    maxCompression = Math.max(maxCompression, ...d.suspension.map(Math.abs))
+}
+console.log({
+  takeover: chain.percent,
+  flights,
+  hits,
+  misses,
+  gate: d.nextGate,
+  air,
+  landing,
+  worst,
+  maxCompression,
+  peak,
+  impacts,
+  lap: d.ticks * dt,
+})
+assert.ok(d.finished && d.nextGate === 8 && misses > 0 && hits > 0)
+assert.equal(chain.percent, 100)
+assert.deepEqual([...flights], [2, 4])
+d.world.free()
