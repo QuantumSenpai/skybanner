@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node tests/drive.mjs && node tests/traffic.mjs && node tests/live.mjs && node tests/skychain.mjs && node tests/upgrade.mjs"
+    "test": "node tests/drive.mjs && node tests/traffic.mjs && node tests/live.mjs && node tests/skychain.mjs && node tests/upgrade.mjs && node tests/compress.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

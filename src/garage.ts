@@ -129,7 +129,7 @@ export function garage(car: Car, race: T.Scene, camera: T.PerspectiveCamera) {
     rotate.value = String((((target % 360) + 540) % 360) - 180)
   }
   apply()
-  opener.onclick = () => {
+  function open() {
     dialog.showModal()
     stage.add(car.root)
     car.sampled = -999
@@ -142,6 +142,7 @@ export function garage(car: Car, race: T.Scene, camera: T.PerspectiveCamera) {
     car.sampled = -999
   }
   return {
+    open,
     dialog,
     stage,
     update(delta: number) {

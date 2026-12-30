@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { compress } from './compress.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tune, type Drive } from './drive.ts'
 
@@ -126,7 +127,7 @@ function bake(group: T.Group) {
     batches.get(m)!.push(g)
   }
   group.clear()
-  batches.forEach((parts, m) => mesh(group, mergeGeometries(parts), m))
+  batches.forEach((parts, m) => mesh(group, compress(mergeGeometries(parts)), m))
 }
 function wheel() {
   const w = new T.Group()
@@ -672,7 +673,7 @@ export class Car {
   flares: T.Sprite[] = []
   probe = new T.CubeCamera(
     0.45,
-    220,
+    72,
     new T.WebGLCubeRenderTarget(64, {
       type: T.HalfFloatType,
       generateMipmaps: true,
@@ -840,8 +841,7 @@ export class Car {
 
 import type { Motorist } from './traffic.ts'
 import { road, wrap } from './circuit.ts'
-// One draw per spinning traffic wheel, with the alloy spokes painted into the shared geometry.
-const fleetWheel = new T.Group()
+// Each traffic car draws its four wheels together using this shared rim.
 const hub = new T.CylinderGeometry(0.349, 0.349, 0.216, 18).rotateZ(Math.PI / 2)
 const rim = hub.toNonIndexed()
 const colors = []
@@ -851,7 +851,7 @@ for (let i = 0; i < rim.attributes.position.count; i++) {
   colors.push(v, v, v)
 }
 rim.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-mesh(fleetWheel, rim, new T.MeshLambertMaterial({ vertexColors: true }))
+const wheelMaterial = new T.MeshLambertMaterial({ vertexColors: true })
 
 export function trafficModel(c: Motorist, id: number) {
   const root = new T.Group(),
@@ -986,14 +986,19 @@ export function trafficModel(c: Motorist, id: number) {
     box(shell, black, [0.054, 0.078, l * 0.85], [side * w * 0.47, 0.28, 0])
   }
   bake(shell)
-  const wheels: T.Group[] = []
+  const details = shell.children.filter((part) => {
+    const material = (part as T.Mesh).material
+    return material !== finish && material !== glass && material !== lamp
+  })
+  const wheels = new T.InstancedMesh(rim, wheelMaterial, 4)
+  wheels.castShadow = true
+  root.add(wheels)
+  const tire = new T.Object3D()
+  tire.scale.setScalar(bus ? 1.27 : 0.98)
+  const offsets: T.Vector3[] = []
   for (const s of [-1, 1])
     for (const a of [-1, 1]) {
-      const tire = fleetWheel.clone()
-      tire.position.set(s * (w / 2 - 0.067), bus ? 0.448 : 0.341, l * 0.307 * a)
-      tire.scale.setScalar(bus ? 1.27 : 0.98)
-      root.add(tire)
-      wheels.push(tire)
+      offsets.push(new T.Vector3(s * (w / 2 - 0.067), bus ? 0.448 : 0.341, l * 0.307 * a))
     }
   const shade = mesh(
     root,
@@ -1008,7 +1013,7 @@ export function trafficModel(c: Motorist, id: number) {
   shade.castShadow = false
   return {
     root,
-    update(alpha: number) {
+    update(alpha: number, eye: T.Vector3, high: boolean) {
       root.position.lerpVectors(c.last, c.position, alpha)
       root.position.y -= 0.62
       const slope = (road[wrap(c.index + 1)].p.y - road[wrap(c.index - 1)].p.y) / 4
@@ -1020,7 +1025,18 @@ export function trafficModel(c: Motorist, id: number) {
       )
       shell.rotation.set(c.pitch, 0, c.lean)
       lamp.color.setHex(c.braking ? 0xff6443 : 0xba1714)
-      for (const w of wheels) w.rotation.x = -c.travel / 0.35
+      const near = root.position.distanceToSquared(eye) < (high ? 100 : 65) ** 2
+      for (const part of details) part.visible = near
+      if (near || !wheels.boundingSphere) {
+        tire.rotation.x = -c.travel / 0.35
+        for (let i = 0; i < offsets.length; i++) {
+          tire.position.copy(offsets[i])
+          tire.updateMatrix()
+          wheels.setMatrixAt(i, tire.matrix)
+        }
+        wheels.instanceMatrix.needsUpdate = true
+        if (!wheels.boundingSphere) wheels.computeBoundingSphere()
+      }
     },
   }
 }

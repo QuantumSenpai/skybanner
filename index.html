@@ -192,6 +192,12 @@
         </section>
       </dialog>
     </main>
-    <script type="module" src="/src/main.ts"></script>
+    <dialog id="loading" aria-labelledby="loadTitle">
+      <strong id="loadTitle">SKYBANNER</strong>
+      <progress max="5" value="0" aria-label="Game loading"></progress>
+      <span role="status">Loading engine…</span>
+      <button hidden onclick="location.reload()">Retry</button>
+    </dialog>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

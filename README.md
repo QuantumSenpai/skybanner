@@ -65,4 +65,4 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 | `npm run build` | Type-check the project and build the static game in `dist/` |
 | `npm run preview` | Serve the production build locally |
 
-[Engineering notes](HANDOVER.md) · [MIT license](LICENSE) · [Art, sound and dependency credits](public/licenses.txt)
+[Engineering notes](HANDOVER.md) · [MIT license](LICENSE) · [Art, sound and dependency credits](CREDITS.md)

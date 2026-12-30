@@ -1,10 +1,10 @@
-import './style.css'
+import { progress } from './boot.ts'
 import { Launch } from './skills.ts'
 import { lens, weather, wetRoad } from './weather.ts'
 import { artwork } from './art.ts'
 import { displays, startLights } from './displays.ts'
 import { SkyChain, windowTicks } from './skychain.ts'
-import { garage } from './garage.ts'
+import type { garage } from './garage.ts'
 import { road, wrap, gates, jumps } from './circuit.ts'
 import { createSound, loadSounds } from './audio.ts'
 import { minimap, fullMap } from './map.ts'
@@ -17,6 +17,7 @@ import { Car, trafficModel } from './car.ts'
 import { Chase } from './camera.ts'
 import { buildWorld } from './world.ts'
 
+progress(1, 'Building Kolkata…')
 const physics = R.init()
 const get = (id: string) => document.getElementById(id)!
 const action = get('action') as HTMLButtonElement
@@ -82,12 +83,14 @@ function resize() {
 }
 resize()
 window.addEventListener('resize', resize)
-T.DefaultLoadingManager.onLoad = () => {
-  dirty = true
-  car.sampled = -999
-}
-const world = buildWorld(scene)
+const surfaces = new Promise<void>((resolve) => {
+  T.DefaultLoadingManager.onProgress = (_, loaded, total) =>
+    progress(3, `Loading surfaces · ${loaded} / ${total}`)
+  T.DefaultLoadingManager.onLoad = resolve
+})
+const world = buildWorld(scene, renderer)
 loadSounds()
+progress(2, 'Preparing cars and physics…')
 const droplets = lens(get('lens') as HTMLCanvasElement)
 let frames = 0,
   lobbyTime = 0
@@ -108,7 +111,26 @@ const timer = combo.querySelector('div')!,
   zones = get('zones').querySelector('div')!
 const car = new Car()
 scene.add(car.root)
-const shop = garage(car, scene, chase.camera)
+car.configure(0, (get('garage').querySelector('input[type=color]') as HTMLInputElement).value, '')
+let shop: ReturnType<typeof garage> | undefined
+const opener = get('openGarage') as HTMLButtonElement
+opener.querySelector('strong')!.textContent = models[0].name
+opener.onclick = async () => {
+  opener.disabled = true
+  try {
+    if (!shop) {
+      const { garage } = await import('./garage.ts')
+      if (mode !== 'start') return
+      shop = garage(car, scene, chase.camera)
+    }
+    shop.open()
+  } catch (error) {
+    console.error(error)
+    opener.querySelector('strong')!.textContent = 'Unavailable · retry'
+  } finally {
+    opener.disabled = false
+  }
+}
 const headlights = new T.SpotLight(0xffefcf, 0, 58, 0.49, 0.57, 1.15)
 headlights.position.set(0, 0.85, -2)
 headlights.target.position.set(0, 0, -14)
@@ -205,8 +227,15 @@ function start(next = 'playing') {
 action.onclick = () => (mode === 'paused' ? screen('playing') : start())
 get('restart').onclick = () => start()
 get('edit').onclick = () => start('start')
-action.textContent = 'Start race'
-action.disabled = false
+progress(3, 'Loading surfaces…')
+await Promise.all([surfaces, world.grassReady])
+T.DefaultLoadingManager.onProgress = undefined
+T.DefaultLoadingManager.onLoad = () => {
+  dirty = true
+  car.sampled = -999
+}
+progress(4, 'Preparing shaders…')
+await renderer.compileAsync(scene, chase.camera)
 const atlas = get('atlas') as HTMLDialogElement
 let resumeMap = false
 function toggleMap() {
@@ -238,7 +267,7 @@ const needle = get('needle'),
   bar = get('power'),
   ability = get('ability')
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || shop.dialog.open) return
+  if (action.disabled || e.repeat || shop?.dialog.open) return
   if (mode === 'finishCam') {
     if (e.code === 'Enter' || e.code === 'Escape') {
       e.preventDefault()
@@ -393,10 +422,10 @@ function frame(now: number) {
   }
   if (mode === 'playing' && stepped) updateHUD()
   const alpha = mode === 'playing' ? acc / dt : 1
-  if (mode === 'start' && !shop.dialog.open && !reducedMotion.matches) lobbyTime += elapsed
+  if (mode === 'start' && !shop?.dialog.open && !reducedMotion.matches) lobbyTime += elapsed
   const wet = wetRoad(light)
   car.update(drive, alpha, keys.has('Space') || held('S', 'Down'), wet, drive.skills.pulse)
-  if (shop.dialog.open) {
+  if (shop?.dialog.open) {
     shop.update(elapsed)
     car.reflect(renderer, shop.stage, frames++, high, false)
     renderer.render(shop.stage, chase.camera)
@@ -433,7 +462,7 @@ function frame(now: number) {
   const x = Math.sin(chase.heading),
     z = Math.cos(chase.heading)
   for (const [i, c] of cars.entries()) {
-    c.update(alpha)
+    c.update(alpha, chase.camera.position, high)
     const dx = c.root.position.x - car.root.position.x,
       dz = c.root.position.z - car.root.position.z
     const behind = dx * x + dz * z
@@ -466,4 +495,9 @@ function frame(now: number) {
   renderer.render(scene, chase.camera)
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+last = performance.now()
+frame(last)
+progress(5, 'Ready')
+await new Promise(requestAnimationFrame)
+action.textContent = 'Start race'
+action.disabled = false

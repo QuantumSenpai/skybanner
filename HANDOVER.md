@@ -28,6 +28,27 @@ Use Node 26. On a new machine run `npm ci`, then `npm run dev -- --host 127.0.0.
 - **src/weather.ts, src/world.ts, src/main.ts** use locally bundled CC0 surface maps, wind-driven alpha foliage, bark, palms and flowering trees. Rain and Monsoon Fury add mist, spray and moving lens droplets. Storm flashes precede thunder. Dust squall adds warm airborne debris. Weather changes rendering and audio. High updates a 64 px cubemap after movement, at least 36 frames apart. Low uses a sky environment and reduces detail and resolution. A 512×288 mirrored view for wet pavement refreshes every two frames on High. Low limits this pass to the lobby. These raster effects approximate reflections without ray tracing. The local plane can misalign on slopes.
 - **src/audio.ts, public/sky-fm.mp3, public/licenses.txt** retain the locally edited original Sky FM loop made with OpenAI Sound. Web Audio mixes local engine and tyre loops, recorded revs, exhaust and pass-bys, ignition, metal and glass samples from public/sfx with procedural wind, weather, road, rotor, countdown and boost layers. The source URLs, changes and licenses are in public/licenses.txt. Audio starts on user gesture. The license file lists the Poly Haven CC0 maps and local sources. No new runtime dependency or backend.
 
+## Phase 1 performance · 30 December 2026
+
+Local production builds against 097a6f7, Apple M5, Chrome headless with ANGLE Metal, 1280×720. Five pairs of fresh browser launches alternated build order. Median time until both Start was enabled and a frame callback followed the first WebGL draw was 786 ms before (753–879) and 687 ms after (683–826). This includes local transfer and initialization. Intercepting the JS bundle inflated startup time, so renderer instrumentation was restricted to driving comparisons.
+
+During 6.5 seconds of W from 3.5 seconds after Start, a VP8 MediaRecorder captured the game canvas at 60 fps with audio off. Three.js counters were reset once per animation frame to include reflections and shadows. Heap readings are single JS snapshots and vary with garbage collection.
+
+| Metric | High before → after | Low before → after |
+| --- | --- | --- |
+| Average fps | 60 → 60 | 60 → 60 |
+| p95 frame interval (ms) | 17.2 → 17.5 | 17.5 → 17.5 |
+| Average draw calls | 571 → 462 | 413 → 311 |
+| Peak draw calls | 1,507 → 1,115 | 442 → 337 |
+| Mean triangles | 301,442 → 294,250 | 162,756 → 157,916 |
+| JS heap (MiB) | 57 → 52 | 57 → 50 |
+| Renderer geometries | 289 → 215 | 289 → 211 |
+| Renderer textures | 58 → 58 | 58 → 58 |
+
+A separate 30-second High test captured the isolated game tab including HUD at 720p60 with SFX enabled and music off. Holding W included contact and slow travel. Both builds averaged 60 fps with a 17.6 ms p95. The worst interval went from 23.1 to 26.8 ms, with one interval above 25 ms after the change. These measure animation callbacks, not encoded frame delivery. OBS, full laps under recording, dedicated GPU memory and production network timings remain unverified.
+
+The garage module loads on first use. Alternate car shells, weather skies and radio already load on demand. Cars are procedural, so meshoptimizer indexes baked geometry in memory. Only Leafy Grass uses native BC1 KTX2, with JPEG and solid-color fallbacks. To check these paths, block the KTX2 request in the browser, then both grass files, and verify the race still starts.
+
 ## Garage build verification · 29 December 2026
 
 - All five npm test suites passed. The default automated traffic lap completed eight gates in 129.83 s. All three cars passed steering, lift and brake tests in SKYBURST. Each added ramp produced a full spin and a clean landing reward at 55 m/s on a straight approach. Different angles and speeds can still send the car wide.

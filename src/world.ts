@@ -1,5 +1,6 @@
 import { wetRoad, lightning, pavement } from './weather.ts'
 import * as T from 'three'
+import { read, VK_FORMAT_BC1_RGB_SRGB_BLOCK } from 'three/addons/libs/ktx-parse.module.js'
 import { frontage, transit, harbour } from './kolkata.ts'
 import { sites } from './skychain.ts'
 import {
@@ -184,7 +185,7 @@ function foliage(type: string) {
     }
   })
 }
-export function buildWorld(scene: T.Scene) {
+export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
   const sky = skyMap(0)
   scene.background = scene.environment = sky
   scene.environmentIntensity = 1.34
@@ -215,7 +216,40 @@ export function buildWorld(scene: T.Scene) {
     aoMap: asset('asphalt_track_ao', false),
   })
   const reflect = pavement(asphalt)
-  const grass = lambert(0x93ab77, asset('leafy_grass_diff'))
+  const grass = lambert(0x93ab77)
+  async function loadGrass() {
+    if (renderer.extensions.has('WEBGL_compressed_texture_s3tc_srgb')) {
+      try {
+        // This local KTX2 contains native BC1 blocks. Skip the Basis and Zstd decoders.
+        const response = await fetch('/surfaces/leafy_grass_diff.ktx2')
+        if (!response.ok) throw Error(response.statusText)
+        const { vkFormat, levels, pixelWidth, pixelHeight } = read(new Uint8Array(await response.arrayBuffer()))
+        if (vkFormat !== VK_FORMAT_BC1_RGB_SRGB_BLOCK) throw Error('Expected BC1 sRGB')
+        const mipmaps = levels.map(({ levelData }, i) => ({
+          data: levelData,
+          width: Math.max(1, pixelWidth >> i),
+          height: Math.max(1, pixelHeight >> i),
+        }))
+        const map = new T.CompressedTexture(mipmaps, pixelWidth, pixelHeight, T.RGB_S3TC_DXT1_Format)
+        map.colorSpace = T.SRGBColorSpace
+        map.needsUpdate = true
+        return map
+      } catch (error) {
+        console.warn('Using JPEG grass', error)
+      }
+    }
+    const map = await loader.loadAsync('/surfaces/leafy_grass_diff.jpg')
+    map.colorSpace = T.SRGBColorSpace
+    return map
+  }
+  const grassReady = loadGrass().then(
+    (map) => {
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.anisotropy = 8
+      grass.map = map
+    },
+    (error) => console.warn('Using solid grass', error),
+  )
   const edge = lambert(0xb7ada0, asset('concrete_wall_004')),
     steel = new T.MeshStandardMaterial({
       color: 0xb6c0c2,
@@ -1118,6 +1152,7 @@ export function buildWorld(scene: T.Scene) {
   )
   scene.add(bolt)
   return {
+    grassReady,
     reflect,
     update(p: T.Vector3, time: number, high: boolean, light: number, lobby: boolean, index: number) {
       const night = light === 2,
