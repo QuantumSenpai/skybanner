@@ -38,8 +38,13 @@ export const count = 2260
 export const wrap = (i: number) => ((i % count) + count) % count
 const path = curve.getSpacedPoints(count).map((v) => v.multiplyScalar(scale))
 export const crest = 1278
+export const laneCount = 6
+export const shoulder = 2.4
+export const rampHalf = 2.85
+export const maxHalf = 14
+export const transitOffset = (elevated: boolean) => (elevated ? maxHalf + 7 : -maxHalf - 6)
 const smooth = MathUtils.smoothstep
-export const road = path.slice(0, count).map((point, i) => {
+const frames = path.slice(0, count).map((point, i) => {
   // Keep the source path planar so elevation cannot shrink the next road cross-section.
   const p = point.clone()
   const dir = (d: number) =>
@@ -57,7 +62,7 @@ export const road = path.slice(0, count).map((point, i) => {
       .dot(right) / 1296
   const t = i / count
   const bridge = smooth(t, 0.43, 0.52) - smooth(t, 0.635, 0.72)
-  const half = 7.3 + 1.3 * Math.cos(2 * Math.PI * 3 * t) + 1.4 * bridge
+  const half = 11.75 + (maxHalf - 11.75) * smooth(Math.abs(curve), 0.0018, 0.009)
   const bank = MathUtils.clamp(curve * 6, -0.055, 0.055)
   p.y = 10 * bridge + 1.6 * Math.sin(t * 8 * Math.PI) * (1 - bridge) + 1.4 * (1 - Math.cos(t * 12 * Math.PI))
   // A shallow, full-width launch crest on the straight before the return bend.
@@ -68,6 +73,18 @@ export const road = path.slice(0, count).map((point, i) => {
     new Vector3(p.x + right.x * offset, p.y + bank * offset + height, p.z + right.z * offset)
   return { p, f, right, at, half, curve, bank, yaw: Math.atan2(-f.x, -f.z), bridge }
 })
+export const road = frames.map((r, i) => {
+  let sum = 0
+  for (let j = -24; j <= 24; j++) sum += frames[wrap(i + j)].half
+  const half = sum / 49
+  const lanes = Array.from({ length: laneCount }, (_, j) => half * ((2 * j + 1) / laneCount - 1))
+  return { ...r, half, lanes, barrier: half + shoulder }
+})
+export function offsetAt(p: { x: number; z: number }, i: number) {
+  const r = road[i]
+  return (p.x - r.p.x) * r.right.x + (p.z - r.p.z) * r.right.z
+}
+
 export function nearest(p: { x: number; z: number }, from: number) {
   let best = from,
     min = Infinity
@@ -99,13 +116,25 @@ export function ribbon(a: (i: number) => Vector3, b: (i: number) => Vector3) {
 }
 
 // Shared road frames for rendering, simulation and route map.
+export const worksOffset = (i: number) => road[i].half + shoulder / 2
 export const works = [304, 894, 1918]
 export const strips = [79, 494, 1051, 1518, 2132]
 export const leap = 1156
 export const jumps = [219, 668, leap, 1579]
+export const launchZones = [...jumps, crest]
+  .sort((a, b) => a - b)
+  .map((jump) => ({
+    jump,
+    start: jump - 18,
+    end: jump + (jump === leap ? 108 : jump === crest ? 76 : 64),
+  }))
+export const inLanding = (index: number) =>
+  launchZones.some(({ start, end }) => index >= start && index <= end)
 export const jumpAt = (i: number) =>
   jumps.find((j) => i >= j - 30 && (i <= j || (j === leap && i >= j + 18 && i <= j + 74)))
 export const stripSide = (i: number) => (i === 494 || i === 1518 ? 1 : -1)
+export const stripOffset = (i: number) => road[i].lanes[stripSide(i) < 0 ? 0 : laneCount - 1]
+export const rampOffset = (i: number) => road[i].lanes[1] - 1.6
 export function rampHeight(i: number, jump: number) {
   const j = i - jump
   if (jump !== leap) return j >= -15 && j <= 0 ? 1.55 * ((j + 15) / 15) ** 2 : 0
@@ -119,7 +148,8 @@ function rampMesh(jump: number, start: number, end: number) {
   for (let i = start; i <= end; i++) {
     const r = road[i],
       n = vertices.length / 3
-    for (const x of [-8.6, -4.1]) vertices.push(...r.at(x, rampHeight(i, jump)).toArray())
+    for (const side of [-1, 1])
+      vertices.push(...r.at(rampOffset(i) + side * rampHalf, rampHeight(i, jump)).toArray())
     if (i < end) indices.push(n, n + 1, n + 2, n + 2, n + 1, n + 3)
   }
   return { start, vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { road, wrap } from './circuit.ts'
+import { road, wrap, nearest, offsetAt } from './circuit.ts'
 import type { Drive } from './drive.ts'
 
 export const cameraTune = {
@@ -86,12 +86,11 @@ export class Chase {
     const dist = this.distance
     const x = Math.sin(this.heading) * dist,
       z = Math.cos(this.heading) * dist
-    // Retract the boom when reversing or turning across a barrier.
     const r = road[d.index],
       offset = (p.x - r.p.x) * r.right.x + (p.z - r.p.z) * r.right.z
     const span = x * r.right.x + z * r.right.z
     const fraction = T.MathUtils.clamp(
-      (r.half + 2.2 - Math.sign(span) * offset) / Math.max(0.01, Math.abs(span)),
+      (r.barrier - 0.35 - Math.sign(span) * offset) / Math.max(0.01, Math.abs(span)),
       0.48,
       1,
     )
@@ -115,6 +114,10 @@ export class Chase {
       this.roll,
       'YXZ',
     )
+    const section = nearest(cam.position, d.index)
+    const eye = offsetAt(cam.position, section)
+    const bound = road[section].barrier - 0.38
+    cam.position.addScaledVector(road[section].right, T.MathUtils.clamp(eye, -bound, bound) - eye)
     if (ready > 0) {
       const t = T.MathUtils.smoothstep(ready, 48, 180)
       const orbit = -1.34 * t

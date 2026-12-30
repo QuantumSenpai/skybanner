@@ -1,3 +1,82 @@
+# Production measurements · Stage 1
+
+31 Dec 2026 IST. Reproduce from the local commit titled `feat: upgrade six-lane racing, traffic flow and arcade handling`. The measured production files are `main-CFK1mwxX.js` and `drive-BEAxpjDh.js`. Baseline and percentile definitions appear below. The earlier pre-fix High and Low data had complete 5,635-tick laps. High B was interrupted. The full-lap and network numbers below cover the bend correction before the final impact fix. The final build uses `main-DVqOiKqL.js` and the same drive chunk. Final artifact sizes and the targeted regression are listed separately. The full-lap measurements were retained at the user's request to avoid repeating completed work on an overheating Mac.
+
+## Full laps
+
+macOS 27.2.1 (26B131), Apple M5 CPU and GPU, Chrome 159.0.8154.113 headless via Playwright, ANGLE Metal, 1280×720 at DPR 1, High 1280×720 and Low 1152×648. Node 26.9.0 and Vite 8.4.6 production preview on loopback. Same keyboard controller, centre line, rendering counters and timing window as Stage 0. Fresh High A and Low. High B used Race again after Low. Unthrottled gameplay with Astra R, Digital, Afternoon, default poster, 12 ambient vehicles, three rivals, SFX on and music off. Sampling and keyboard automation applied in the test browser only.
+
+| Run | Intervals | Avg FPS | P95 FPS | P5 FPS | 1% low FPS | Avg ms | P95 ms | P99 ms | Worst ms | >16.67 / >33.33 / >50 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| High A |5651|60.02|64.10|56.18|45.22|16.66|17.8|21.0|36.6|2818 / 1 / 0|
+| Low |5650|60.01|63.29|56.82|52.63|16.66|17.6|18.0|31.9|2841 / 0 / 0|
+| High B |5651|59.99|63.69|56.82|45.64|16.67|17.6|20.9|38.8|2922 / 1 / 0|
+| High recorded |5636|59.81|63.29|56.82|37.06|16.72|17.6|20.2|178.3|2861 / 3 / 3|
+
+| Run | Calls mean / peak | Triangles mean / peak | JS heap MiB first / last / peak |
+|---|---|---|---|
+| High A |424 / 1364|322841 / 963134|52.3 / 64.9 / 66.0|
+| Low |263 / 365|168233 / 215352|49.2 / 49.1 / 64.4|
+| High B |424 / 1364|322856 / 963134|54.4 / 58.2 / 67.1|
+| High recorded |424 / 1322|322776 / 955316|40.0 / 52.0 / 66.1|
+
+The first two Chrome recording attempts closed early and were excluded. The Chrome executable was then unavailable. Recording, load, transfer and further browser QA used the cached Google Chrome for Testing 159.0.8154.6 with the same GPU and viewport. VP8 captured the game tab with HUD and no audio at a requested 720p60 and 5 Mbps. The complete file was 65,733,559 B. Intervals of 114.6, 131.3 and 178.3 ms occurred near samples 39, 57 and 398. Countdown peaked at 111.8 ms. Different patch versions and possible first-use work limit comparison. No drop in graphics quality was used to compensate.
+
+All three unrecorded runs reached P1 from P4 through all eight gates in 5,635 ticks (93.917 simulation seconds), peaking at 231.8 km/h. Eight ticks registered an impact, with no wreck or recovery. The wider clear centre gave this driver 0% takeover. Stage 0 reached 100%. The same inputs now encounter fewer close passes. The separate gameplay laps below address this change. Do not use the centre-line times as collision-free laps or infer a GPU speedup from a shorter race.
+
+P95 frame times in ms on High A / Low were 17.8 / 17.6 city, 17.9 / 17.6 bridge, 17.7 / 17.5 river exit, 17.9 / 17.5 above 55 m/s and 18.0 / 17.8 finish shot. Countdown worst was 18.4 / 22.8 ms. The High B replay countdown peaked at 17.8 ms. The city had the slowest High A interval. The bridge had the slowest High B interval. Neither run isolates a cause. The recorded file contains 6,025 VP8 packets over 104.863 s including countdown and results, roughly 57.5 packets/s. Encoded frame drops are NOT MEASURED because there was no encoder drop counter.
+
+## Loading and transfer
+
+Same 20 Mbps CDP limit in both directions, zero extra latency, default sound and music, unmodified response bytes, new context then same-tab navigation. Pair 1 observed GO and pair 2 also waited for the first positive HUD tick with W held. Values in ms.
+
+| Timing | Cold | Warm |
+|---|---:|---:|
+| Load event, pairs 1 / 2 |90.2 / 90.4|21.9 / 24.5|
+| Navigation to interactive |1734.8 / 1734.1|489.9 / 506.9|
+| Start click to GO |3046.6 / 3047.8|3016.2 / 3017.2|
+| Start click to first positive tick |3104.2|3035.6|
+| Navigation to first positive tick |4881.7|3595.4|
+
+Cold readiness transferred 3,018,616 / 3,018,602 B including HTTP headers. Warm readiness took 5,075 B in each run. The separate cold transfer trace recorded 3,018,602 B at ready and 3,843,276 B at GO and through the eight-gate finish. A debugger hook supplied keyboard guidance without replacing the response. Other checks ran concurrently during this byte trace. No frame statistics are taken from it. Texture, model, SFX and music response bodies were 512,209 / 0 / 574,817 / 824,204 B. Warm through the short post-GO checks was 5,456 B. Warm full-lap transfer and real hosting latency are NOT MEASURED.
+
+Measured build JS was 5,096,570 B raw and 1,866,327 B gzip, dist 7,433,223 B. Final build JS is 5,096,670 B raw and 1,866,352 B gzip, dist 7,433,323 B. The drive chunk including Rapier contributes 4,581,505 B raw / 1,720,494 B gzip. The main chunk including Three.js contributes 508,888 / 142,570 B. The remaining entry, boot and garage chunks contribute 3,288 B gzip. Node gzipSync per file. No dependency or media changes.
+
+## Scenario samples and limitations
+
+The extra gameplay and staged tests initially overlapped and caused severe resource pressure on the 16 GB host. These are functional checks. The following short samples describe that session only. Never launch parallel QA sessions. Lobby P95 was 17.6 ms. The garage sample included a 2,056.1 ms stall and is unusable for an isolated comparison. The staged event sequence recorded a 36 m drift, Shift, SKYBURST, Howrah jump with Perfect Flow, taxi impact and eight vehicles spaced 12 m apart in alternating lanes. P95 in ms was 59.2 / 160.4 / 22.7 / 22.8 / 29.1 / 17.5 on High and 17.8 / 17.5 / 17.6 / 17.7 / 17.5 / 17.6 on Low. These spans include staged resets. Flybys were confirmed on the drift lap. Isolated flyby timing is NOT MEASURED because the centre driver earned no chain.
+
+| Bridge weather | High FPS / P95 / worst ms | Low FPS / P95 / worst ms |
+|---|---|---|
+| Afternoon |59.99 / 17.6 / 20.4|59.99 / 17.8 / 19.0|
+| Sunset |59.96 / 17.4 / 25.1|60.01 / 17.7 / 18.2|
+| Night |60.08 / 17.1 / 21.5|59.98 / 18.0 / 18.7|
+| Rain |60.04 / 17.6 / 18.8|59.99 / 17.5 / 18.0|
+| Monsoon Fury |59.94 / 18.6 / 22.1|60.04 / 17.7 / 17.8|
+| Dust squall |60.00 / 17.7 / 20.4|59.99 / 17.5 / 18.2|
+
+## Gameplay verification
+
+Three automated keyboard routes retained the full field, clocks and rewards. No position overrides. The clean driver used early Shift and a left pass for P1 in 91.250 s, 10% and no impact, recovery or off-road ticks. The drift route finished P4 in 123.583 s with 52 measured slides, both drone thresholds, 100% by tick 1,989 and no recovery. The aggressive route finished P1 in 99.533 s after a wreck. That last run exposed a struck sedan entering protected space for 533 ticks.
+
+The final change preserves braking under impact, stabilizes ambient yaw and corrects lateral skid. The same aggressive inputs in simulation now finished P2 in 102.850 s, with one wreck, one recovery and zero protected-area incursions. A single-page check of the new production bundle at 704×396 Low, with rendering throttled to roughly 12 callbacks/s, confirmed the tick 626 crash, one recovery, minimum centre clearance 4.568 m and no incursions through tick 1,421 and gate one. The 60 Hz physics was unchanged. Final full-lap timing, repeat recording, GPU memory, long-session heap behavior, human runs, OBS, other engines and hardware are NOT MEASURED. The thermal limit precluded another stress run.
+
+## Jump and bypass checks
+
+Stage each approach 40 m before the lip at 25 / 55 / 90 m/s, holding throttle with full SKYBURST activated on the last case. This brackets a maximum-speed entry. Curvature, slope, available grip and airborne drag determine actual speed at wheel separation. Values are from the deterministic 60 Hz simulation. Angles use the vertical and horizontal components of launch velocity. Distances are measured along the 2 m circuit samples.
+
+| Lip in metres | Launch speed m/s | Angle ° | Air seconds | Touchdown m after lip | Reserved m after lip |
+|---|---|---|---|---|---|
+|438|32.7 / 56.0 / 82.5|3.3 / 4.5 / 4.8|0.82 / 1.28 / 1.08|30 / 74 / 92|128|
+|1336|32.8 / 56.0 / 84.2|3.5 / 4.7 / 5.1|0.82 / 1.18 / 1.00|30 / 70 / 90|128|
+|2312|29.7 / 52.8 / 86.0|8.9 / 9.2 / 9.3|1.23 / 1.73 / 2.12|36 / 90 / 184|216|
+|3158|32.5 / 55.8 / 83.0|2.8 / 4.1 / 4.4|0.78 / 1.08 / 0.88|28 / 66 / 80|128|
+|2556 crest|grounded / 56.3 / 89.7|– / 2.5 / 3.1|0 / 0.77 / 1.22|– / 50 / 116|152|
+
+The suite also covers 35 and 68 m/s plus Shift at 86 m/s. Higher-speed downforce shortens some flights. Both centre and right bypasses clear all four ramps at the three approach speeds. The low-speed crest remains grounded. Steer after the crest to follow the bend.
+
+In the staged browser matrix, 15 approaches and eight medium-speed bypasses passed. The longest Howrah landing was 186 m in the browser. An independent brake fixture reached 89.92 m/s with SKYBURST and stopped using Down without reverse, wreck or recovery. A pinned car recovered after exactly 120 ticks. Six manual resets, idle, pause and countdown checks passed.
+
 # Production baseline · Stage 0
 
 Gameplay commit `677841f659d19ace6d66b4bec82bc05fdc1aa3da`, 31 Dec 2026 IST. No earlier run used this full protocol. Keep the two older short-sample comparisons in HANDOVER.md separate.

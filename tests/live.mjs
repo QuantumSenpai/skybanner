@@ -3,7 +3,7 @@ import { Traffic } from '../src/traffic.ts'
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
 import { Drive, tune, dt } from '../src/drive.ts'
-import { road, wrap } from '../src/circuit.ts'
+import { inLanding, offsetAt, road, wrap } from '../src/circuit.ts'
 
 await R.init()
 assert.ok(
@@ -27,11 +27,14 @@ let input = 0,
   maxCompression = 0,
   peak = 0,
   impacts = 0
+let release = 0,
+  sliding = 0
 for (let j = 0; j < 10800 && !d.finished; j++) {
   const r = road[d.index]
   const x = d.position.clone().sub(r.p).dot(r.right)
   const look = 9 + d.speed * 0.44
-  const target = road[wrap(d.index + Math.round(look / 2))].at(0)
+  const line = d.index < 105 ? -3.25 : d.index < 175 ? 6.3 : 0
+  const target = road[wrap(d.index + Math.round(look / 2))].at(line)
   const diff = target.sub(d.position)
   const angle = Math.sin(d.yaw - Math.atan2(-diff.x, -diff.z))
   const curvature = (2 * angle) / look
@@ -43,9 +46,41 @@ for (let j = 0; j < 10800 && !d.finished; j++) {
   }
   // A test driver tapping the same digital inputs as a keyboard player.
   if (j % 2 === 0) input = Math.abs(steering) > 0.14 ? Math.sign(steering) : 0
+  if (d.index > 180) limit = Math.min(37, limit)
+  if (
+    !sliding &&
+    j > release + 88 &&
+    d.index > 200 &&
+    d.speed > 26 &&
+    !d.airborne &&
+    d.speed < limit + 2 &&
+    Math.abs(x) < 2 &&
+    Math.abs(steering) < 0.67
+  )
+    sliding = Math.sign(steering) || 1
+  if (
+    sliding &&
+    ((d.driftDistance >= 16 && d.drift > 0.4) ||
+      d.airborne ||
+      d.offRoad ||
+      d.driftTime > 1 ||
+      d.speed < 21 ||
+      d.impact)
+  ) {
+    sliding = 0
+    release = j
+  }
+  const slide = !!sliding
+  if (slide) input = d.drift > 0.8 && j % 3 ? 0 : sliding
   t.before(d)
-  d.step(d.speed < limit, d.speed > limit + 1, input)
+  d.step(d.speed < limit, !slide && d.drift < 0.1 && d.speed > limit + 1, input, slide)
   t.after(d)
+  for (const car of t.cars) {
+    const angle = car.yaw - road[car.index].yaw
+    const extent = car.width / 2 + (Math.abs(Math.sin(angle)) * car.length) / 2
+    assert.ok(Math.abs(offsetAt(car.position, car.index)) - extent > 3.9, 'clear corridor after impact')
+    assert.ok(!inLanding(car.index), 'traffic stopped before launch zone')
+  }
   chain.step(d.ticks, d.index, d.impact)
   if (chain.flight) flights.add(chain.flight)
   if (d.impact > 1) hits++

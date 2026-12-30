@@ -809,6 +809,7 @@ export class Car {
       d.bank,
       'YXZ',
     )
+    this.body.position.y = d.heave
     this.body.rotation.set(d.pitch, 0, d.roll)
     const hot = hand || d.braking
     brake.color.setRGB(hot ? 6 : 1, hot ? 0.094 : 0.006, 0.003)
@@ -1026,9 +1027,9 @@ export function trafficModel(c: Motorist, id: number, livery?: number) {
       root.position.y -= 0.62
       const slope = (road[wrap(c.index + 1)].p.y - road[wrap(c.index - 1)].p.y) / 4
       root.rotation.set(
-        slope * c.sign,
+        slope,
         T.MathUtils.lerp(c.lastYaw, c.yaw, alpha),
-        road[c.index].bank * c.sign,
+        road[c.index].bank,
         'YXZ',
       )
       shell.rotation.set(c.pitch, 0, c.lean)

@@ -64,6 +64,7 @@ let light = 0
 get('light').onclick = () => {
   car.sampled = -999
   light = (light + 1) % weather.length
+  drive.surfaceGrip = light === 4 ? 0.88 : wetRoad(light) ? 0.94 : light === 5 ? 0.96 : 1
   get('light').textContent = weather[light]
   dirty = true
 }
@@ -155,7 +156,7 @@ const drive = new Drive()
 const traffic = new Traffic(drive.world)
 const rivals = new Rivals(drive, traffic)
 const raceTime = new RaceTime()
-const field = [...traffic.cars, ...rivals.cars]
+const field = drive.field
 const cars = field.map((c, i) => trafficModel(c, i, rivals.cars[i - traffic.cars.length]?.color))
 for (const car of cars) scene.add(car.root)
 let nearUntil = 0
@@ -176,6 +177,7 @@ function screen(next: string) {
   document.body.dataset.mode = mode = next
   dirty = true
   keys.clear()
+  drive.stuck = 0
   if (next === 'finishCam') {
     effects.reset()
     const r = road[drive.index]
@@ -305,30 +307,38 @@ window.addEventListener('keydown', (e) => {
     document.body.classList.toggle('cinema', chase.cinema)
   }
   if (e.code === 'Enter' && launch.remaining) launch.skip()
-  if (e.code === 'KeyQ' && !launch.remaining) {
+  if (e.code === 'KeyQ' && !launch.remaining && !drive.wreck) {
     if (drive.skills.burst) drive.skills.burst = 0
-    else if (!drive.reverse && !held('S', 'Down') && drive.skills.activate() && sound && sfx) audio?.burst()
+    else if (!drive.movingBackward && !held('S', 'Down') && drive.skills.activate() && sound && sfx)
+      audio?.burst()
   }
-  if (e.code === 'KeyR') {
-    drive.recover()
-    raceTime.reset()
-    chain.recover()
-    traffic.clearRecovery(drive)
-    nearUntil = 0
-    effects.reset()
-    keys.delete('Space')
-    keys.delete('ShiftLeft')
-    keys.delete('ShiftRight')
-    snap = true
-  }
+  if (e.code === 'KeyR' && !launch.remaining) drive.recover()
   keys.add(e.code)
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('visibilitychange', () => {
+  last = performance.now()
+  if (document.hidden && mode === 'playing') screen('paused')
+})
 window.addEventListener('blur', () => {
   if (atlas.open) resumeMap = false
   if (mode === 'playing') screen('paused')
   if (mode === 'finishCam') screen('finished')
 })
+drive.onRecover = () => {
+  raceTime.reset()
+  chain.recover()
+  nearUntil = impactFlash = 0
+  effects.reset()
+  keys.delete('Space')
+  keys.delete('ShiftLeft')
+  keys.delete('ShiftRight')
+  for (const car of field) {
+    car.near = false
+    car.previousGap = Infinity
+  }
+  snap = true
+}
 const held = (key: string, arrow: string) => keys.has('Key' + key) || keys.has('Arrow' + arrow)
 function updateHUD() {
   if (!chase.cinema) minimap(map, drive, traffic, rivals)
@@ -371,7 +381,7 @@ function updateHUD() {
           : ''
   if (drive.ticks < drive.exitUntil && drive.skills.assist && drive.ticks >= chain.until)
     drift.textContent = 'CLEAN EXIT'
-  gear.textContent = drive.reverse ? 'R' : String(drive.gear)
+  gear.textContent = String(drive.gear)
   rpm.style.strokeDashoffset = String(1 - drive.rpm / 8000)
   needle.style.transform = 'rotate(' + Math.min(226, drive.speed * 3.6 * 0.705) + 'deg)'
   const power = drive.skills.burst ? drive.skills.burst / 2.7 : drive.skills.energy
@@ -390,6 +400,7 @@ function updateHUD() {
     ready > 107 ? '' : ready ? String(Math.ceil(ready / 60)) : drive.ticks < 44 ? 'GO!' : ''
   if (drive.ticks < drive.skills.until) drift.textContent = drive.skills.message
   if (!ready && drive.ticks < 44 && launch.perfect) drift.textContent = 'PERFECT LAUNCH'
+  if (drive.wreck) drift.textContent = 'WRECKED'
   if (!drift.textContent && drive.speed > 12) {
     const jump = jumps.find((i) => i - drive.index > 14 && i - drive.index < 64)
     if (jump) drift.textContent = '↖  LEFT RAMP   /   ' + (jump - drive.index) * 2 + ' M'
@@ -398,6 +409,7 @@ function updateHUD() {
 function frame(now: number) {
   const elapsed = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
   last = now
+  if (document.hidden) return requestAnimationFrame(frame)
   if (mode !== 'playing' && mode !== 'start' && mode !== 'finishCam' && !dirty) {
     requestAnimationFrame(frame)
     return
@@ -423,7 +435,7 @@ function frame(now: number) {
       keys.has('Space'),
       keys.has('ShiftLeft') || keys.has('ShiftRight'),
     )
-    traffic.after(drive)
+    traffic.after(drive, chase.camera)
     rivals.after(drive)
     if (drive.shock) car.markImpact(drive)
     impactFlash = Math.max(drive.shock, impactFlash * 0.84)

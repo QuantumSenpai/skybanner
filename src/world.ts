@@ -4,12 +4,19 @@ import { read, VK_FORMAT_BC1_RGB_SRGB_BLOCK } from 'three/addons/libs/ktx-parse.
 import { frontage, transit, harbour } from './kolkata.ts'
 import { sites } from './skychain.ts'
 import {
+  laneCount,
+  rampOffset,
+  rampHalf,
+  stripOffset,
+  shoulder,
+  transitOffset,
   crest,
   gates,
   count,
   road,
   wrap,
   works,
+  worksOffset,
   strips,
   stripSide,
   ramps,
@@ -552,7 +559,12 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       const a = new T.Vector3().fromArray(ramp.vertices, i)
       const b = new T.Vector3().fromArray(ramp.vertices, i + 3)
       const frame = road[ramp.start + i / 6]
-      lip.push(...frame.at(-8.6).toArray(), ...a.toArray(), ...b.toArray(), ...frame.at(-4.1).toArray())
+      lip.push(
+        ...frame.at(rampOffset(ramp.start + i / 6) - rampHalf).toArray(),
+        ...a.toArray(),
+        ...b.toArray(),
+        ...frame.at(rampOffset(ramp.start + i / 6) + rampHalf).toArray(),
+      )
     }
     const sides = new T.BufferGeometry()
     sides.setAttribute('position', new T.Float32BufferAttribute(lip, 3))
@@ -572,15 +584,24 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
     const group = new T.Group()
     group.userData.center = road[wrap(start + 50)].p
     const end = Math.min(count, start + 100)
-    function band(mat: T.Material, a: number, b: number, h: number, k = h, side = 0, repeats = 1) {
+    function band(
+      mat: T.Material,
+      a: number,
+      b: number,
+      h: number,
+      k = h,
+      side = 0,
+      repeats = 1,
+      span = false,
+    ) {
       const verts = [],
         uv = [],
         idx = []
       for (let j = start; j <= end; j++) {
         const r = road[wrap(j)],
           u = side * r.half
-        const v = r.at(u + a, h),
-          w = r.at(u + b, k)
+        const v = r.at((span ? -r.half : u) + a, h),
+          w = r.at((span ? r.half : u) + b, k)
         verts.push(v.x, v.y, v.z, w.x, w.y, w.z)
         const tile = j / (mat === asphalt ? 3 : 5)
         uv.push(0, tile, repeats, tile)
@@ -596,16 +617,15 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       m.receiveShadow = true
       group.add(m)
     }
-    band(asphalt, -11, 11, 0, 0, 0, 4)
-    band(stain, -8.3, 8.3, 0.006)
+    band(asphalt, -shoulder, shoulder, 0, 0, 0, 6, true)
+    band(stain, 0, 0, 0.006, 0.006, 0, 1, true)
     if (start < 1000 || start >= 1400)
-      for (const side of [-1, 1]) band(dust, side * 1.47, side * 2.4, 0.012, 0.018, side)
+      for (const side of [-1, 1]) band(dust, side * 1.47, side * shoulder, 0.012, 0.018, side)
     for (const s of [-1, 1]) {
-      band(yellow, s * 0.06, s * 0.195, 0.012)
       band(white, -s * 0.22, -s * 0.06, 0.014, 0.014, s)
-      band(edge, s * 2.36, s * 2.67, 0, 0.55, s)
-      band(steel, s * 2.37, s * 2.37, 0.51, 0.78, s)
-      band(edge, s * 2.37, s * 2.67, 0.78, 0.78, s)
+      band(edge, s * shoulder, s * (shoulder + 0.27), 0, 0.55, s)
+      band(steel, s * shoulder, s * shoulder, 0.51, 0.78, s)
+      band(edge, s * shoulder, s * (shoulder + 0.27), 0.78, 0.78, s)
       if (s < 0 && start >= 400 && start < 900) {
         band(edge, -2.48, -6.5, 0, 0, s)
         for (let j = 0; j < 8; j++) {
@@ -615,7 +635,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         band(grass, -165, -440, -1.95, -1, s, 18)
         band(brick, -165, -165, -8, -1.95, s)
       } else if (start < 1000 || start >= 1400) band(grass, s * 2.48, s * 56, -0.05, -1.5, s, 6)
-      else band(edge, s * 2.4, s * 3.6, -0.04, -0.04, s)
+      else band(edge, s * shoulder, s * 4.4, -0.04, -0.04, s)
     }
     if (start >= 1000 && start < 1400) {
       band(edge, 196, 220, -10, -8)
@@ -626,15 +646,15 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       }
     }
     for (let i = start; i < end; i++) {
-      const { at, yaw, half, curve, bank } = road[i],
+      const { at, yaw, half, lanes, bank, curve } = road[i],
         bridge = i >= 1000 && i < 1400
       for (const s of [-1, 1]) {
         if (i >= crest - 11 && i < crest && i % 3 === 0) {
           const grade = (road[i + 1].p.y - road[i - 1].p.y) / 4
-          for (const lane of [-0.75, -0.25, 0.25, 0.75]) {
+          for (const lane of lanes) {
             place(
               yellow,
-              at(lane * half + s * 0.62, 0.045),
+              at(lane + s * 0.62, 0.045),
               1.55,
               0.027,
               0.33,
@@ -659,11 +679,15 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
               Math.PI / 2,
             )
         }
-        if (i % 5 === 0) {
+        if (s < 0 && i % 5 === 0) {
           const a = road[wrap(i - 1)],
             b = road[wrap(i + 1)]
-          const slope = (b.at(s * b.half * 0.5).y - a.at(s * a.half * 0.5).y) / 4
-          place(white, at(s * half * 0.5, 0.018), 0.155, 0.012, 3.6, yaw, cube, bank, slope)
+          for (let j = 1; j < laneCount; j++) {
+            const u = (2 * j) / laneCount - 1
+            const slope = (b.at(u * b.half).y - a.at(u * a.half).y) / 4
+            const heading = yaw - Math.atan2(u * (b.half - a.half), 4)
+            place(white, at(u * half, 0.024), 0.155, 0.012, 3.6, heading, cube, bank, slope)
+          }
         }
         if (i % 2 === 0) {
           place(steel, at(s * (half + 2.56), 0.52), 0.155, 1.05, 0.12, yaw)
@@ -717,7 +741,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
             )
         }
         if (works.includes(i) && s === 1) {
-          const x = half + 0.56
+          const x = worksOffset(i)
           place(edge, at(x, 0.67), 2.1, 1.34, 6, yaw)
           for (let j = -2; j <= 2; j++)
             place(
@@ -738,7 +762,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         }
         for (const j of strips)
           if (s === stripSide(j) && i >= j - 4 && i <= j + 1) {
-            const x = s * half * 0.75
+            const x = stripOffset(j)
             for (const dir of [-1, 1])
               place(ice, at(x + dir * 0.81, 0.065), 2.07, 0.066, 0.31, yaw - dir * 0.49, cube, bank)
             for (const dir of [-1, 1])
@@ -748,7 +772,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         if (jump) {
           const pitch =
             (rampHeight(i === jump ? i : i + 1, jump) - rampHeight(i - 1, jump)) / (i === jump ? 2 : 4)
-          for (const x of [-8.52, -4.17])
+          for (const x of [rampOffset(i) - rampHalf + 0.08, rampOffset(i) + rampHalf - 0.08])
             place(
               i % 2 ? ice : amber,
               at(x, rampHeight(i, jump) + 0.072),
@@ -764,7 +788,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
             for (const dir of [-1, 1])
               place(
                 yellow,
-                at(-6.35 + dir * 0.83, rampHeight(i, jump) + 0.095),
+                at(rampOffset(i) + dir * 0.83, rampHeight(i, jump) + 0.095),
                 1.96,
                 0.049,
                 0.36,
@@ -777,7 +801,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         if (s < 0 && jumps.includes(i + 54)) {
           for (const sign of [-1, 1]) place(iron, at(sign * (half + 2.75), 4.96), 0.24, 9.92, 0.24, yaw)
           place(iron, at(0, 9.92), 2 * half + 5.85, 0.33, 0.4, yaw)
-          place(leapSign, at(-4, 8.88), 10.3, 1.96, 0.32, yaw)
+          place(leapSign, at(rampOffset(i) + 2, 8.88), 10.3, 1.96, 0.32, yaw)
         }
         if (bridge) {
           if (i % 8 === 0) truss(i, s)
@@ -787,13 +811,13 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         const river = i >= 400 && i < 900 && s < 0
         if (river) {
           if (i % 72 === 0) {
-            place(planks, at(-28, -1), 31, 0.82, 13, yaw)
+            place(planks, at(-half - 22, -1), 31, 0.82, 13, yaw)
             for (let n = 0; n < 3; n++) {
-              place(n === 0 ? brick : railBlue, at(-24 - n * 3.5, 1.11), 3.25, 3.4, 9.5, yaw)
+              place(n === 0 ? brick : railBlue, at(-half - 18 - n * 3.5, 1.11), 3.25, 3.4, 9.5, yaw)
               for (let j = 0; j < 10; j++)
                 place(
                   iron,
-                  at(-22.29 - n * 3.5, 1.1).addScaledVector(road[i].f, j - 4.5),
+                  at(-half - 16.29 - n * 3.5, 1.1).addScaledVector(road[i].f, j - 4.5),
                   0.14,
                   3.48,
                   0.09,
@@ -835,7 +859,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         const metro = i >= 1700 && i < 1990 && s === 1
         const district = !river && (i < 345 || i >= 1400 || (i > 720 && i < 985))
         if (tram || metro) {
-          const offset = metro ? 15.6 : -13.8
+          const offset = transitOffset(metro)
           if (i % 5 === 0) {
             const next = road[wrap(i + 5)],
               height = metro ? 7.97 : 0.08
@@ -855,7 +879,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
           }
         }
         if (district && i % 10 === 5) {
-          const side = s * (station ? 26 : tram || metro ? 23 : 19.4)
+          const side = s * (station ? 29 : tram || metro ? 28 : half + 10)
           const height = station ? 18 : 10 + (i % 4)
           const facadeYaw = yaw - (s * Math.PI) / 2
           const style = station ? 4 : (Math.floor(i / 10) + (s > 0 ? 2 : 0)) % 4
@@ -1052,7 +1076,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         ctx.fillRect(i * 32, j * 32, 32, 32)
       }
   })
-  const line = new T.Mesh(new T.PlaneGeometry(17.2, 1.075), lambert(0xffffff, checker))
+  const line = new T.Mesh(new T.PlaneGeometry(road[0].half * 2, road[0].half / 8), lambert(0xffffff, checker))
   line.rotation.x = -Math.PI / 2
   line.position.y = 0.042
   grid.add(line)
@@ -1061,7 +1085,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
     const m = new T.Mesh(cube, white)
     m.scale.set(2.7, 0.015, 0.18)
     m.rotation.set(0, r.yaw, r.bank, 'YXZ')
-    m.position.copy(r.at((((i % 4) - 1.5) * r.half) / 2, 0.022))
+    m.position.copy(r.at(r.lanes[i % laneCount], 0.022))
     scene.add(m)
   }
   scene.add(grid)
@@ -1131,7 +1155,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
   for (let i = 0; i < count; i += 10)
     for (const s of [-1, 1]) {
       const r = road[i]
-      obj.position.copy(r.at(s * (r.half - 2.3), 0.058))
+      obj.position.copy(r.at(r.lanes[s < 0 ? 0 : laneCount - 1], 0.058))
       obj.scale.setScalar(1)
       obj.rotation.set((road[wrap(i + 1)].p.y - road[wrap(i - 1)].p.y) / 4 - Math.PI / 2, r.yaw, 0, 'YXZ')
       obj.rotateY(-r.bank)

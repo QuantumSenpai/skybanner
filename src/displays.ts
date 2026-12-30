@@ -195,8 +195,8 @@ export function displays(scene: T.Scene, camera: T.PerspectiveCamera, art: T.Mes
     const paint = new T.Mesh(panel, art)
     const j = wrap(index + 9),
       lane = road[j]
-    paint.position.copy(lane.at(side * lane.half * 0.5, 0.046))
-    paint.scale.set(lane.half * 0.42, lane.half * 0.42, 1)
+    paint.position.copy(lane.at(lane.lanes[side < 0 ? 1 : 4], 0.046))
+    paint.scale.set(lane.half * 0.31, lane.half * 0.31, 1)
     const slope = (road[wrap(j + 1)].p.y - road[wrap(j - 1)].p.y) / 4
     paint.rotation.set(slope - Math.PI / 2, lane.yaw, 0, 'YXZ')
     paint.rotateY(-lane.bank)

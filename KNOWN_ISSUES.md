@@ -1,3 +1,10 @@
+# Stage 1 follow-up · 31 December 2026 IST
+
+- The six-lane road, same-direction fleet and occupancy-aware recovery replace the Stage 0 road and reset behavior below. The centre is intentionally clear of ambient traffic. Three rivals still race through it. A centre-line benchmark earned 0% takeover, so test how quickly new players discover drifts and close passes. No reward thresholds changed.
+- Landing and corridor clearance describe ordinary ambient driving and recycling. A crash can push a car off its line. The exclusions do not remove competitors. Angled or very fast takeoffs can carry the player wide, particularly on the first ramp. Full throttle at low speed can cross the broad crest without leaving the ground.
+- High had an isolated frame over 33.33 ms on both unrecorded laps. The separate High recording had three stalls over 100 ms. Parallel browser QA later overloaded the host. Treat the affected garage and event timings as diagnostic only. Keep future QA sequential. The existing large JS chunk warning remains. Measurements are local to one M5. See [performance](PERFORMANCE.md) for the browser split, transfer conditions and limits.
+- The QR layout, sky loading, audio provenance, reflections and human playtesting items below remain outside this handling upgrade. No new creative assets were added. No mobile hardware or human driving claims.
+
 # Stage 0 findings · 677841f
 
 No gameplay or interface repairs were authorized for the baseline. Recheck these at the next relevant approval.

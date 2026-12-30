@@ -2,7 +2,22 @@ import R from '@dimforge/rapier3d-compat'
 import { Vector3, MathUtils } from 'three'
 import { Nitro } from './nitro.ts'
 import { Skills } from './skills.ts'
-import { ramps, works, gates, nearest, ribbon, road, wrap, count } from './circuit.ts'
+import type { Motorist } from './traffic.ts'
+import {
+  leap,
+  jumps,
+  inLanding,
+  offsetAt,
+  ramps,
+  works,
+  worksOffset,
+  gates,
+  nearest,
+  ribbon,
+  road,
+  wrap,
+  count,
+} from './circuit.ts'
 
 export const dt = 1 / 60
 export const tune = {
@@ -14,8 +29,17 @@ export const tune = {
   topSpeed: 240 / 3.6,
   acceleration: 7.7,
   brake: 13,
-  reverse: 10,
-  steerRate: 12,
+  steerRate: 14,
+  fastSteerRate: 9,
+  returnRate: 15,
+  steeringFalloff: 0.0063,
+  burstFalloff: 0.0041,
+  stuckTicks: 120,
+  recoveryCooldown: 90,
+  wreckTicks: 42,
+  severeImpact: 13,
+  slideTicks: 9,
+  jumpDownforce: 0.00235,
   maxSteer: 0.54,
   cornerGrip: 23,
   lateralGrip: 11,
@@ -67,6 +91,18 @@ export const models = [
 
 export class Drive {
   spec = models[0]
+  field: Motorist[] = []
+  onRecover?: () => void
+  surfaceGrip = 1
+  wreck = 0
+  stuck = 0
+  recoveryUntil = 0
+  private slideUntil = 0
+  private disturbed = 0
+  private landingLoad = 0
+  private downforce = 0
+  heave = 0
+  private rebound = 0
   onEvent?: (event: DrivingEvent, drive: Drive) => void
   skills = new Skills()
   charge = tune.initialCharge
@@ -129,7 +165,7 @@ export class Drive {
     return (this.gear === 1 ? 950 + ratio * 6440 : 4370 + ratio * 3100) + this.throttle * 350
   }
   gear = 1
-  reverse = false
+  movingBackward = false
   shift = 0
   roll = 0
   pitch = 0
@@ -150,8 +186,8 @@ export class Drive {
       this.body,
     )
     const floor = ribbon(
-      (i) => road[i].at(-road[i].half - 3),
-      (i) => road[i].at(road[i].half + 3),
+      (i) => road[i].at(-road[i].barrier),
+      (i) => road[i].at(road[i].barrier),
     )
     for (const part of ramps) {
       const base = floor.vertices.length / 3
@@ -160,7 +196,7 @@ export class Drive {
     }
     for (const i of works) {
       const r = road[i],
-        p = r.at(r.half + 0.56, 0.67)
+        p = r.at(worksOffset(i), 0.67)
       const obstacle = this.world.createCollider(
         R.ColliderDesc.cuboid(1.05, 0.67, 3)
           .setTranslation(p.x, p.y, p.z)
@@ -173,7 +209,7 @@ export class Drive {
       R.ColliderDesc.trimesh(floor.vertices, floor.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES),
     )
     for (const side of [-1, 1]) {
-      const edge = (i: number, h: number) => road[i].at(side * (road[i].half + 2.4), h)
+      const edge = (i: number, h: number) => road[i].at(side * road[i].barrier, h)
       const wall = ribbon(
         (i) => edge(i, -0.2),
         (i) => edge(i, 1.35),
@@ -194,9 +230,40 @@ export class Drive {
     this.progress = this.furthest = 0
     this.onNewRoad = true
     this.charge = tune.initialCharge
-    this.recover()
+    this.recover(true)
   }
-  recover() {
+  private resetPoint() {
+    for (let back = 0; back < count; back++) {
+      const i = wrap(this.index - back)
+      if (inLanding(i)) continue
+      for (const lane of [2, 3, 1, 4, 0, 5]) {
+        const x = road[i].lanes[lane]
+        if (
+          this.field.some((car) => {
+            if (!car.body.isEnabled()) return false
+            const gap = 2 * (wrap(car.index - i + count / 2) - count / 2)
+            if (gap > 12 || gap < -12 - car.speed * 1.2) return false
+            return (
+              Math.abs(offsetAt(car.position, car.index) - x) <
+              2 + car.width / 2 + (Math.abs(Math.sin(car.yaw - road[car.index].yaw)) * car.length) / 2
+            )
+          })
+        )
+          continue
+        this.index = i
+        this.progress -= back
+        this.onNewRoad = this.progress >= this.furthest
+        return x
+      }
+    }
+    throw Error('No clear recovery lane')
+  }
+  recover(grid = false) {
+    const x = grid ? road[this.index].lanes[2] : this.resetPoint()
+    this.recoveryUntil = grid ? 0 : this.ticks + tune.recoveryCooldown
+    this.stuck = this.wreck = this.disturbed = this.slideUntil = 0
+    this.heave = this.rebound = this.landingLoad = 0
+    this.offRoad = this.braking = false
     this.skills.recover()
     this.airborne = this.landing = 0
     this.impact = this.quiet = this.scrape = this.shock = 0
@@ -208,7 +275,7 @@ export class Drive {
     this.stages = new Nitro()
     this.exitUntil = 0
     const r = road[this.index]
-    this.position.copy(r.at(-r.half * 0.25, tune.height))
+    this.position.copy(r.at(x, tune.height))
     this.previous.copy(this.position)
     this.previousYaw = this.yaw = r.yaw
     this.body.setTranslation(this.position, true)
@@ -217,15 +284,21 @@ export class Drive {
     this.body.setAngvel(zero, true)
     this.throttle = this.speed = this.steering = this.steerAngle = this.roll = this.pitch = this.shift = 0
     this.gear = 1
-    this.reverse = false
+    this.movingBackward = false
     this.bank = r.bank
     this.grade = (road[wrap(this.index + 1)].p.y - road[wrap(this.index - 1)].p.y) / 4
     this.braking = false
     this.suspension.fill(0)
+    if (!grid) this.onRecover?.()
   }
   step(gas: boolean, stop: boolean, turn: number, space = false, shift = false) {
     if (this.finished) return
     this.ticks++
+    if (this.wreck) {
+      gas = space = shift = false
+      stop = true
+      turn = 0
+    }
     const t = tune,
       p = this.position,
       v = this.body.linvel(),
@@ -235,10 +308,10 @@ export class Drive {
     const forward = -s * v.x - c * v.z,
       lateral = c * v.x - s * v.z,
       speed = Math.abs(forward)
-    this.reverse = forward < 0
+    this.movingBackward = forward < -0.05
     this.travel += forward * dt
     const r = road[this.index]
-    const off = Math.abs((p.x - r.p.x) * r.right.x + (p.z - r.p.z) * r.right.z) > r.half
+    const off = Math.abs(offsetAt(p, this.index)) > r.half
     this.offRoad = off
     let grounded = 0,
       compression = 0
@@ -273,7 +346,10 @@ export class Drive {
       : 0
     this.grade = damp(this.grade, grade, 18, dt)
     this.bank = damp(this.bank, bank, 18, dt)
-    this.steering = damp(this.steering, turn, turn ? t.steerRate : 13, dt)
+    this.landingLoad = Math.max(this.landingLoad * 0.88, Math.min(1, this.landing / 11))
+    this.disturbed = Math.max(0, this.disturbed - dt)
+    const response = MathUtils.lerp(t.steerRate, t.fastSteerRate, MathUtils.smoothstep(speed, 14, 70))
+    this.steering = damp(this.steering, turn, turn ? response : t.returnRate, dt)
     this.throttle = damp(this.throttle, gas && !stop ? 1 : 0, gas ? 10 : 20, dt)
     this.braking = (stop && forward > 0.1) || (gas && forward < -0.1)
     if (speed > (t.shiftAt[this.gear - 1] ?? Infinity)) {
@@ -283,11 +359,15 @@ export class Drive {
     if (this.gear > 1 && speed < t.shiftAt[this.gear - 2] - 3) this.gear--
     this.shift = Math.max(0, this.shift - dt)
     if (!shift) this.empty = false
-    if (stop || this.reverse) this.skills.burst = 0
+    if (stop || this.movingBackward) this.skills.burst = 0
     const burst = this.skills.burst > 0,
       free = burst ? gas : this.skills.assist > 0
     // Budget lateral grip for the bend ahead, without steering for the driver.
-    const grip = this.spec.grip * (off ? 0.59 : burst ? 1.6 : 1)
+    const grip =
+      this.spec.grip *
+      this.surfaceGrip *
+      (off ? 0.59 : burst ? 1.6 : 1) *
+      (1 - 0.18 * this.landingLoad - this.disturbed * 0.6)
     let limit = t.nitroSpeed
     if (burst) {
       const curvature = Math.max(
@@ -308,23 +388,31 @@ export class Drive {
     }
     this.boost = damp(this.boost, this.boosting || free ? 1 : 0, this.boosting ? 14 : 9, dt)
     this.lockout = Math.max(0, this.lockout - dt)
-    const canSlide = space && !stop && grounded === 4 && !this.lockout && forward > 0
-    if (!this.direction && canSlide && !off && forward >= t.driftMin && Math.abs(turn) > 0.18) {
+    const canSlide =
+      (space || this.ticks < this.slideUntil) &&
+      !stop &&
+      !off &&
+      grounded === 4 &&
+      !this.lockout &&
+      forward > 0
+    if (!this.direction && space && canSlide && forward >= t.driftMin && Math.abs(turn) > 0.18) {
       this.direction = -Math.sign(turn)
+      this.slideUntil = this.ticks + t.slideTicks
       this.driftTime = this.driftDistance = 0
       this.onEvent?.('driftStart', this)
     }
     if (this.direction && this.steering * this.direction > 0.48) this.direction = -this.direction
-    const exit =
+    const release =
       this.direction &&
       !space &&
+      this.ticks >= this.slideUntil &&
       !stop &&
       !off &&
       grounded === 4 &&
       forward >= t.driftMin &&
-      this.driftDistance >= 10 &&
       this.onNewRoad
-    if (!canSlide || forward < t.driftMin * 0.75) this.endDrift('driftComplete')
+    const exit = release && this.driftDistance >= 10
+    if (!release && (!canSlide || forward < t.driftMin * 0.75)) this.endDrift('driftCancel')
     this.drift = clamp(this.drift + dt * (this.direction ? 9 : -1 / t.gripReturn), 0, 1)
     const slip = forward > 1 ? Math.atan2(lateral, forward) : 0
     const velocity = this.drift ? Math.hypot(forward, lateral) : speed
@@ -337,12 +425,13 @@ export class Drive {
         clamp((limit - velocity) / 14, burst ? -0.82 : 0, 1)
       accel = MathUtils.lerp(accel, power + drag, this.boost)
     }
-    if (stop) accel = forward > 0 ? -Math.min(t.brake, forward / dt) : -4.5 * (1 - speed / t.reverse)
-    else if (gas && forward < 0) accel = Math.min(t.brake, -forward / dt)
-    if (!this.braking) accel -= clamp(forward / dt, -drag, drag)
+    if (stop) accel = clamp(-forward / dt, -t.brake * this.surfaceGrip, t.brake)
+    else if (gas && forward < -0.01) accel = Math.min(t.brake, -forward / dt)
+    else accel -= clamp(forward / dt, -drag, drag)
     if (!gas && !stop && !this.boosting && speed < 0.03) accel = -forward / dt
     // Reduce steering lock with speed, then saturate at tire grip.
-    this.steerAngle = (-this.steering * t.maxSteer) / (1 + speed * speed * (burst ? 0.0041 : 0.0063))
+    this.steerAngle =
+      (-this.steering * t.maxSteer) / (1 + speed * speed * (burst ? t.burstFalloff : t.steeringFalloff))
     const yawTarget = clamp(
       (forward * Math.tan(this.steerAngle)) / t.wheelbase,
       -grip / (speed + 1),
@@ -354,7 +443,7 @@ export class Drive {
     if (this.drift > 0 && forward > 1) {
       // Reduce rear grip while the front tires keep turning the velocity vector.
       const rearGrip = 1 - this.drift
-      const into = -this.direction * this.steering
+      const into = this.ticks < this.slideUntil ? 0.7 : -this.direction * this.steering
       const target = this.direction * t.driftTarget * clamp(0.12 + 0.88 * into, 0, 1) * this.drift
       const turnRate = yawTarget * (1 - 0.08 * this.drift)
       const correction = clamp((target - slip) * 7, -1.85, 1.85)
@@ -363,7 +452,7 @@ export class Drive {
       this.steerAngle += this.drift * (slip * 0.69 + this.steering * 0.02)
       // Spend tire force perpendicular to travel, avoiding propulsion from lateral slip.
       const normal = clamp(-turnRate * velocity - lateral * t.lateralGrip * rearGrip ** 3, -grip, grip)
-      const thrust = accel - 1.2 * Math.abs(slip)
+      const thrust = accel - Math.abs(slip) * (0.75 + 1.3 * Math.abs(this.steering))
       longitudinal = (thrust * forward - normal * lateral) / velocity
       side = (thrust * lateral + normal * forward) / velocity
     }
@@ -371,12 +460,20 @@ export class Drive {
     const ax = -s * longitudinal + c * side,
       az = -c * longitudinal - s * side
     if (!grounded) {
+      if (this.airborne === dt) {
+        const jump = jumps.find((j) => Math.abs(j - this.index) < 6)
+        const extra = Math.max(0, speed ** 2 - (jump === leap ? 70 : 54) ** 2)
+        this.downforce = jump ? extra * (jump === leap ? 0.0015 : t.jumpDownforce) : 0
+      }
       // Tyres cannot accelerate in flight. Drag continues between nitro pulses.
       const thrust =
         (this.boosting || free) && !stop && forward > 0
           ? clamp((limit - forward) * 1.2, 0, 9)
           : -forward * Math.abs(forward) * 0.00038
-      this.body.applyImpulse({ x: -s * impulse * thrust, y: 0, z: -c * impulse * thrust }, true)
+      this.body.applyImpulse(
+        { x: -s * impulse * thrust, y: -impulse * this.downforce, z: -c * impulse * thrust },
+        true,
+      )
     }
     if (grounded) {
       this.body.applyImpulse({ x: ax * impulse, y: vertical * impulse, z: az * impulse }, true)
@@ -385,8 +482,14 @@ export class Drive {
         true,
       )
     }
-    this.roll = damp(this.roll, clamp(side * 0.003, -0.08, 0.08), 7, dt)
-    this.pitch = damp(this.pitch, accel * 0.0037, 8, dt) - Math.min(0.032, this.landing * 0.004)
+    const load = grounded ? 1 : 0
+    this.roll = damp(this.roll, clamp(load * side * 0.0037, -0.085, 0.085), 8, dt)
+    this.pitch =
+      damp(this.pitch, clamp(load * accel * 0.0045, -0.07, 0.065), 9, dt) -
+      Math.min(0.04, this.landing * 0.005)
+    this.rebound -= Math.min(1.8, this.landing * 0.17)
+    this.rebound += (-220 * this.heave - 19 * this.rebound) * dt
+    this.heave = clamp(this.heave + this.rebound * dt, -0.085, 0.035)
     this.previous.copy(p)
     this.previousYaw = this.yaw
     this.world.step()
@@ -399,12 +502,12 @@ export class Drive {
     const before = this.index
     this.index = nearest(p, before)
     const section = road[this.index]
-    const sideOffset = (p.x - section.p.x) * section.right.x + (p.z - section.p.z) * section.right.z
+    const sideOffset = offsetAt(p, this.index)
     // A fast side impact or jump can carry a body over the thin guardrail.
-    if (Math.abs(sideOffset) > section.half + 2.15) {
+    if (Math.abs(sideOffset) > section.barrier - 0.25) {
       const inward = Math.sign(sideOffset)
-      p.addScaledVector(section.right, inward * (section.half + 1.37) - sideOffset)
-      p.y = Math.max(p.y, section.p.y + section.bank * (section.half + 1.37) * inward + t.height)
+      p.addScaledVector(section.right, inward * (section.barrier - 1.03) - sideOffset)
+      p.y = Math.max(p.y, section.p.y + section.bank * (section.barrier - 1.03) * inward + t.height)
       const outward = inward * Math.max(0, inward * (vel.x * section.right.x + vel.z * section.right.z))
       vel.x -= section.right.x * outward
       vel.z -= section.right.z * outward
@@ -412,20 +515,20 @@ export class Drive {
       this.body.setLinvel(vel, true)
     }
     this.slip =
-      this.speed > 1 && !this.reverse
+      this.speed > 1 && !this.movingBackward
         ? Math.atan2(
             vel.x * Math.cos(this.yaw) - vel.z * Math.sin(this.yaw),
             -vel.x * Math.sin(this.yaw) - vel.z * Math.cos(this.yaw),
           )
         : 0
     const advance = wrap(this.index - before)
-    // Only previously untraveled circuit distance can earn charge, even after reversing.
     this.progress += advance > count / 2 ? advance - count : advance
     const fresh = this.progress - this.furthest
     this.onNewRoad = fresh >= 0
     this.furthest = Math.max(this.progress, this.furthest)
     const impact = Math.hypot(vel.x - v.x - (grounded ? ax * dt : 0), vel.z - v.z - (grounded ? az * dt : 0))
     this.impact = impact > 0.28 ? impact : 0
+    let severity = 0
     this.contact = ''
     this.scrape = 0
     if (impact > 0.28 || Math.abs(sideOffset) > section.half - 0.25) {
@@ -437,6 +540,16 @@ export class Drive {
           // Rapier can discard solver contacts before the post-step query. Transform the hull-local point.
           const point = flipped ? manifold.localContactPoint2(0) : manifold.localContactPoint1(0)
           if (!point) return
+          const wall = this.walls.has(other.handle)
+          const car = wall ? undefined : this.field.find((c) => c.body.handle === other.parent()?.handle)
+          const normal = manifold.normal()
+          const dx = v.x + ax * dt - (car?.expected.x ?? 0)
+          const dz = v.z + az * dt - (car?.expected.z ?? 0)
+          const closing = Math.max(0, (flipped ? -1 : 1) * (dx * normal.x + dz * normal.z))
+          const ratio = car ? car.body.mass() / (t.mass + car.body.mass()) : 1
+          const hit = impact * 0.55 + closing * ratio * 0.45
+          if (hit < severity) return
+          severity = hit
           const cos = Math.cos(this.yaw),
             sin = Math.sin(this.yaw)
           this.contactPoint.set(
@@ -444,20 +557,33 @@ export class Drive {
             p.y + point.y,
             p.z - point.x * sin + point.z * cos,
           )
-          this.normal.copy(manifold.normal()).multiplyScalar(flipped ? 1 : -1)
-          const wall = this.walls.has(other.handle)
+          this.normal.copy(normal).multiplyScalar(flipped ? 1 : -1)
           this.contact = wall ? (this.index >= 1000 && this.index < 1400 ? 'steel' : 'concrete') : 'vehicle'
           if (wall) this.scrape = Math.min(1, Math.abs(vel.x * this.normal.z - vel.z * this.normal.x) / 36)
         })
       })
     }
-    this.shock = impact > 1 && !this.quiet ? Math.min(1, impact / 12) : 0
+    this.shock = impact > 1 && !this.quiet ? Math.min(1, (severity || impact) / 12) : 0
     this.quiet = impact > 1 ? 14 : Math.max(0, this.quiet - 1)
     if (this.shock && this.contact) {
       const lateralHit = this.normal.x * c - this.normal.z * s
       this.roll -= lateralHit * this.shock * 0.115
       this.pitch -= (this.normal.x * s + this.normal.z * c) * this.shock * 0.098
-      if (impact > 6) this.skills.burst = 0
+      if (severity >= 4) {
+        this.disturbed = Math.min(0.32, severity * 0.025)
+        const loss = Math.min(0.24, severity * 0.012)
+        vel.x *= 1 - loss
+        vel.z *= 1 - loss
+        this.body.setLinvel(vel, true)
+        this.speed = Math.hypot(vel.x, vel.z)
+      }
+      if (severity >= t.severeImpact) {
+        this.wreck = t.wreckTicks
+        this.nitro(false)
+        this.stages = new Nitro()
+        this.boost = 0
+      }
+      if (impact > 6 || this.wreck) this.skills.burst = 0
     }
     if (impact > 2) {
       const spin = this.body.angvel().y
@@ -468,8 +594,13 @@ export class Drive {
       if (impact > 0.28) {
         this.endDrift('driftCollision')
         this.lockout = 0.6
+      } else if (release) {
+        this.endDrift(
+          Math.abs(sideOffset) <= section.half && this.onNewRoad ? 'driftComplete' : 'driftCancel',
+        )
       } else if (
         !off &&
+        Math.abs(sideOffset) <= section.half &&
         angle > 0.14 &&
         angle <= t.driftLimit &&
         forward >= t.driftMin &&
@@ -478,14 +609,22 @@ export class Drive {
       ) {
         this.driftTime += dt
         this.driftDistance += fresh * 2
-        if (fresh > 0 && !this.boosting)
+        if (fresh > 0 && !this.boosting && !burst && !free)
           this.recharge(
             fresh * 2 * 0.0045 * clamp(angle / t.driftTarget, 0.3, 1) * clamp(this.speed / 32, 0.5, 1.2),
           )
       }
     }
     this.skills.step(this, before, fresh, sideOffset, space, turn)
-    if (exit && !this.impact && !this.skills.burst && !this.boosting) {
+    if (
+      exit &&
+      this.onNewRoad &&
+      Math.abs(sideOffset) <= section.half &&
+      !this.impact &&
+      !burst &&
+      !this.skills.assist &&
+      !this.boosting
+    ) {
       this.skills.assist = Math.max(this.skills.assist, 24)
       this.exitUntil = this.ticks + 24
     }
@@ -501,6 +640,12 @@ export class Drive {
         this.nitro(false)
       }
     }
-    if (p.y < r.p.y - 2) this.recover()
+    const along = vel.x * section.f.x + vel.z * section.f.z
+    const facing = -s * section.f.x - c * section.f.z
+    const obstructed = this.contact || this.offRoad || facing < 0.25 || this.speed < 0.75
+    const trying = gas && !stop && !this.airborne && !this.drift && this.ticks >= this.recoveryUntil
+    this.stuck = trying && obstructed && along < 0.85 ? this.stuck + 1 : 0
+    const wrecked = this.wreck > 0 && --this.wreck === 0
+    if (!this.finished && (wrecked || this.stuck >= t.stuckTicks || p.y < r.p.y - 2)) this.recover()
   }
 }

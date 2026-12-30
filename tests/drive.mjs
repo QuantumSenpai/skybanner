@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
 import { Drive, tune, dt } from '../src/drive.ts'
-import { road, wrap } from '../src/circuit.ts'
+import { road, wrap, offsetAt } from '../src/circuit.ts'
 
 await R.init()
 assert.ok(
@@ -13,10 +13,14 @@ while (d.speed * 3.6 < 100 && d.ticks < 600) d.step(true, false, 0)
 console.log('0–100 km/h', d.ticks * dt)
 assert.ok(Math.abs(d.ticks * dt - 4.2) < 0.25)
 for (let i = 0; i < 150; i++) d.step(false, true, 0)
-assert.ok(d.reverse && d.speed > 1)
+assert.ok(d.speed < 0.01 && !d.movingBackward && d.gear === 1)
 d.restart()
-for (let i = 0; i < 300; i++) d.step(true, false, i > 120 && i < 200 ? 1 : 0)
-assert.ok(d.position.x > 7 && d.position.x < 11 && d.speed < 2, 'right barrier')
+for (let i = 0; i < 240; i++) d.step(true, false, i > 120 && i < 200 ? 1 : 0)
+const wall = road[d.index].barrier
+const offset = offsetAt(d.position, d.index)
+assert.ok(offset > wall - 3 && offset < wall && d.speed < 2 && d.wreck, 'right barrier')
+for (let i = 0; i < 5; i++) d.step(true, false, 0)
+assert.ok(!d.wreck && Math.abs(offsetAt(d.position, d.index)) < 3)
 d.recover()
 assert.ok(d.speed === 0 && Math.abs(d.position.x) < 3)
 d.index = 2259
@@ -108,8 +112,10 @@ run(90, 1, true)
 assert.equal(car.charge, afterCrash)
 car.restart()
 run(240)
-for (let i = 0; i < 950 && car.index !== 0; i++) car.step(false, true, 0, true, true)
-assert.equal(car.index, 0)
+for (let i = 0; i < 950; i++) car.step(false, true, 0, true, true)
+assert.ok(car.index > 0 && car.speed < 0.01)
+car.progress -= car.index
+car.index = 0
 assert.ok(!car.boosting && !car.drift)
 car.recover()
 run(180)

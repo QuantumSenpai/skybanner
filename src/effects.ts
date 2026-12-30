@@ -190,7 +190,7 @@ export class Effects {
     const amount = Math.min(1, ((Math.abs(d.slip) / tune.driftTarget) * d.speed) / 30)
     const dust = d.offRoad && d.speed > 9
     const spray = wet && d.speed > 10
-    if (d.airborne || (!spray && !dust && (!d.drift || amount < 0.16)) || d.reverse) {
+    if (d.airborne || (!spray && !dust && (!d.drift || amount < 0.16)) || d.movingBackward) {
       this.connected = false
       return
     }

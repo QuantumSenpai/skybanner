@@ -22,7 +22,7 @@ class Rival extends Motorist {
   constructor(world: R.World, id: number) {
     super(world, 0, id === 1 ? 'compact' : 'sedan')
     this.grid = 3 + 4 * id
-    this.lane = [0.25, -0.29, 0.17][id]
+    this.lane = [3, 1, 4][id]
     this.color = paint[id]
     this.pace = 47 + 3 * id
     this.reset()
@@ -52,7 +52,7 @@ class Rival extends Motorist {
     }
     const apex = road[wrap(this.index + 9)].curve
     const entry = road[wrap(this.index + 32)].curve
-    let line = clamp((apex - entry * 0.6) * 145 + this.lane * 2, -2.6, 2.6)
+    let line = clamp((apex - entry * 0.6) * 145 + (this.lane - 2.5) * 0.72, -2.8, 2.8)
     let nearest = 64
     for (const car of cars) {
       if (car === this || !car.body.isEnabled()) continue
@@ -64,7 +64,7 @@ class Rival extends Motorist {
       if (Math.abs(x - line) > 2.7 && Math.abs(x - offset) > 2.7) continue
       nearest = distance
       line = clamp(x + (x > 0 ? -3 : 3), -2.9, 2.9)
-      if (distance > 0 && distance < 18 && car.sign > 0 && Math.abs(x - offset) < 2.2)
+      if (distance > 0 && distance < 18 && Math.abs(x - offset) < 2.2)
         target = Math.min(target, Math.max(0, car.speed + (distance - 10) * 0.7))
     }
     const lead = gap(d.index, this.index)
@@ -90,7 +90,7 @@ export class Rivals {
   passUntil = 0
   constructor(d: Drive, traffic: Traffic) {
     this.cars = paint.map((_, i) => new Rival(d.world, i))
-    this.field = [...traffic.cars, ...this.cars]
+    this.field = d.field = [...traffic.cars, ...this.cars]
   }
   reset() {
     this.rank = 4
@@ -116,7 +116,7 @@ export class Rivals {
       car.ahead = car.finished || (!d.finished && lead > (car.ahead ? -0.5 : 0.5))
       if (car.ahead) rank++
     }
-    if (rank < this.rank && !d.reverse && d.speed > 5) this.passUntil = d.ticks + 55
+    if (rank < this.rank && !d.movingBackward && d.speed > 5) this.passUntil = d.ticks + 55
     this.rank = rank
   }
 }

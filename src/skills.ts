@@ -1,4 +1,4 @@
-import { jumps, crest, road, stripSide, strips } from './circuit.ts'
+import { jumps, crest, rampHalf, rampOffset, stripOffset, strips } from './circuit.ts'
 import type { Drive } from './drive.ts'
 
 export class Launch {
@@ -71,13 +71,9 @@ export class Skills {
       this.assist = 0
       this.dirty = true
     }
-    if (fresh > 0 && !d.reverse && !d.impact && d.speed > 7 && before !== d.index && !d.airborne) {
+    if (fresh > 0 && !d.movingBackward && !d.impact && d.speed > 7 && before !== d.index && !d.airborne) {
       for (const i of strips)
-        if (
-          i === d.index &&
-          !this.used.has(i) &&
-          Math.abs(offset - stripSide(i) * road[i].half * 0.75) < 1.91
-        ) {
+        if (i === d.index && !this.used.has(i) && Math.abs(offset - stripOffset(i)) < 1.91) {
           this.used.add(i)
           if (!this.burst) {
             this.assist = 49
@@ -86,9 +82,12 @@ export class Skills {
         }
     }
     if (d.airborne > 0) {
-      if (!this.jumping && d.airborne < 0.024 && d.onNewRoad && d.speed > 23 && !d.reverse) {
+      if (!this.jumping && d.airborne < 0.024 && d.onNewRoad && d.speed > 23 && !d.movingBackward) {
         const zone =
-          Math.abs(d.index - crest) < 8 ? crest : offset < -4 && jumps.find((j) => Math.abs(d.index - j) < 6)
+          Math.abs(d.index - crest) < 8
+            ? crest
+            : Math.abs(offset - rampOffset(d.index)) <= rampHalf &&
+              jumps.find((j) => Math.abs(d.index - j) < 6)
         if (zone && !this.used.has(zone)) {
           this.jumping = zone
           this.used.add(zone)
@@ -100,7 +99,7 @@ export class Skills {
       if (this.jumping) {
         if (d.airborne < 0.22 && turn && this.jumping !== crest && d.speed > 47 && !this.trick)
           this.trick = Math.sign(turn)
-        const t = Math.min(1, d.airborne / 0.92)
+        const t = Math.min(1, d.airborne / 0.82)
         this.spin = -this.trick * Math.PI * 2 * t * t * (3 - 2 * t)
         if (d.airborne > 0.2)
           this.say(d, this.trick ? 'SKY  360' : 'AIRTIME  ' + d.airborne.toFixed(1) + ' S')
@@ -114,7 +113,7 @@ export class Skills {
         !d.offRoad &&
         Math.abs(d.slip) < 0.16 &&
         d.onNewRoad &&
-        !d.reverse
+        !d.movingBackward
       ) {
         const timed = d.ticks - this.lastTap <= 12 || this.special
         this.say(d, timed ? 'PERFECT FLOW' : 'PERFECT LANDING')

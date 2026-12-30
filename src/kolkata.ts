@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { road } from './circuit.ts'
+import { road, transitOffset } from './circuit.ts'
 
 export function frontage(station: boolean, style: number) {
   const canvas = document.createElement('canvas')
@@ -154,7 +154,7 @@ export function transit(scene: T.Scene, elevated: boolean) {
       if (!car.visible) return
       const r = road[n],
         next = road[n + 1]
-      const x = elevated ? 15.6 : -13.8,
+      const x = transitOffset(elevated),
         y = elevated ? 8.1 : 0.14
       car.position.lerpVectors(r.at(x, y), next.at(x, y), i - n)
       car.rotation.set((next.p.y - r.p.y) / 2, r.yaw, 0, 'YXZ')

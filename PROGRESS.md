@@ -1,14 +1,29 @@
 # SkyBanner production progress
 
+## Stage 1 · 31 December 2026 IST
+
+Resumed on main at 00:55 IST, before the 18:00 freeze. The Stage 0 documentation commit was `fbba774`. Stage 1 was explicitly authorized. No changes to the baseline tag, dependencies, media or asset licences. No push. No later stage started.
+
+- Reused the 4.52 km route and original cars. The road now has six same-direction lanes. All 2,260 sections were checked for continuity, lane surface hits and left and right Rapier barriers. Both bypass lines and all five launch sites are covered in [performance and QA](PERFORMANCE.md).
+- Reproduced a compact leaving the inside lane on the tight left turn. At fixture tick 3,130 and sample 1,718 its offset was −4.70 m against −11.14 m requested. It was travelling at 18.74 m/s, angled about 15.5° away from the local tangent, with no stun. The nearest other vehicle was a bus 84 m away. Local curvature around 1,704 required more lateral acceleration than the 7 m/s² cap. The original 3.84 m clearance already failed. Yaw made the usable space smaller.
+- Ambient drivers now anticipate bends using the inside radius, start at a suitable speed and steer using curvature at their offset. With vehicle length projected onto the lateral axis, minimum clearance was 4.87 m per side in the camera sweep. All 231 observed relocations were outside the sampled view at both ends. Closest longitudinal spacing in that sweep was 30 m. A separate seam fixture verifies the adjacent lane is rejected when blocked and accepted once clear.
+- The player now brakes to rest. The chassis responds to grip, slip, load and impact. Automatic recovery waits for 120 consecutive stuck ticks. R checks occupancy and retains timing, gates and earned zones. See [handover](HANDOVER.md) for controls and tuning.
+- The aggressive browser lap exposed a second issue. A struck sedan lost braking and steering authority near the first ramp. Preserving braking, limiting ambient spin and correcting the skid kept the same car clear in the final production segment and full simulation. The live test now checks yaw-adjusted clearance and launch occupancy after the hit.
+- Eight suites and the production build passed. Automated browser checks included clean, drift and aggressive races, weather, map, garage, results, replay, braking, recovery and stunts. Banner and QR selection each generated zero HTTP requests. Ten comparisons and a VP8 lap were reviewed locally. The comparison captures precede the impact correction. Stage 1 ends here pending separate authorization.
+
+### Intentional test changes
+
+All seven existing suites remain. `tests/drive.mjs` checks a stationary first gear after braking, a right-wall wreck against the local boundary and its subsequent recovery. It moves the car back over visited road explicitly for the anti-farming check because the brake no longer drives backwards. `tests/live.mjs` aims at an early pass and contact, then steers into deliberate drifts. Centre-following no longer produces automatic near misses. It still requires a finish, eight gates, a hit, a clean pass, both flybys and full takeover. Existing contact, stunt and strip fixtures still reach the intended surfaces. `tests/stage1.mjs` adds the geometry, handling, landing, mass, spacing, visibility, occupancy and recovery cases.
+
 ## Stage 0 · baseline at 31 December 2026 IST
 
 Started 30 Dec at 23:56:55 IST. Local tag `pre-upgrade` points to `677841f659d19ace6d66b4bec82bc05fdc1aa3da` on main, two commits beyond the observed origin/main. Clean checkout before audit. No previous tag. Stage 0 records are in the commit titled `chore: establish verified SkyBanner baseline and asset audit`. No remote updates.
 
 - Seven Node suites and strict TypeScript/Vite build passed. Full browser laps with both traffic and rivals cleared all eight gates. [Benchmark](PERFORMANCE.md) separates the browser and simulation numbers.
 - [Handover](HANDOVER.md) covers controls and rules. [Issues](KNOWN_ISSUES.md) tracks limits. [Manifest](ASSET_MANIFEST.md) separates shipped files, prospective downloads and rejections. Raw sources are ignored.
-- Approval required before Stage 1. No later stage is authorized. Check Asia/Kolkata immediately before proceeding. Feature freeze 31 Dec 18:00 IST. Release target 23:59 IST. After freeze restrict work to fixes, verification, asset/licence corrections, documentation and release preparation.
+- Stage 1 was approved after this baseline. No later stage is authorized. Check Asia/Kolkata immediately before proceeding. Feature freeze 31 Dec 18:00 IST. Release target 23:59 IST. After freeze restrict work to fixes, verification, asset/licence corrections, documentation and release preparation.
 
-## What the code already does
+## Systems at the Stage 0 baseline
 
 | Stage | Existing implementation and remaining scope |
 |---|---|
@@ -21,7 +36,7 @@ Started 30 Dec at 23:56:55 IST. Local tag `pre-upgrade` points to `677841f659d19
 | 7 | Kolkata landmarks, waterfront, transit, six weather presets, wet mirror, car probe and BC1 grass with fallback. Reflections approximate slopes |
 | 8 | Responsive layout and garage pointer interaction. Keyboard driving only. REAL MOBILE HARDWARE VALIDATION PENDING. |
 
-## Stage 1 acceptance handoff
+## Original Stage 1 acceptance handoff
 
 Keep the original cars, circuit and gate ledger, exactly one world step per tick, the 15 m claim and the separate 10 m exit award. Preserve local image limits and QR privacy. No new car models or audio overhaul. Compare full, drift and aggressive laps plus all ramp speeds, crest, bypasses, recovery, weather, map, replay and benchmark against Stage 0.
 
