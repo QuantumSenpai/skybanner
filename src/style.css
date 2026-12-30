@@ -255,9 +255,18 @@ small {
   color: inherit;
   font-style: italic;
 }
-#nitro.active small::after {
-  content: '  /  ACTIVE';
-  color: white;
+#nitro[data-stage='2'] {
+  color: #ffbd36;
+}
+#nitro[data-stage='3'] {
+  color: #ff64dc;
+}
+#position {
+  color: var(--gold);
+  margin-right: 0.65em;
+}
+#position.passed {
+  color: #67ffcd;
 }
 #nitro > div {
   height: clamp(10px, 1vw, 18px);
@@ -270,9 +279,8 @@ small {
   background: currentColor;
   transform-origin: left;
 }
-.active #charge {
-  background: #adfaff;
-  box-shadow: 0 0 12px #00ceff;
+#nitro:not([data-stage='0']) #charge {
+  box-shadow: 0 0 12px currentColor;
 }
 #drift {
   position: absolute;
@@ -1334,7 +1342,7 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
     font-size: 17px;
   }
   .clock {
-    top: calc(5% + 95px);
+    top: calc(4% + clamp(90px, 18vh, 196px) + 12px);
     left: 4%;
     font-size: 20px;
   }

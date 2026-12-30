@@ -4,7 +4,7 @@ import { jumps, leap, road, count, wrap, nearest } from './circuit.ts'
 import { Drive, dt } from './drive.ts'
 
 const { clamp, damp } = MathUtils
-const gap = (a: number, b: number) => 2 * (wrap(a - b + count / 2) - count / 2)
+export const gap = (a: number, b: number) => 2 * (wrap(a - b + count / 2) - count / 2)
 const sizes = {
   taxi: [4.43, 1.77, 1.59, 1480],
   compact: [3.83, 1.71, 1.48, 1170],
@@ -57,8 +57,8 @@ export class Motorist {
   near = false
   previousGap = Infinity
   blocked = 0
-  constructor(world: R.World, id: number) {
-    this.kind = fleet[id]
+  constructor(world: R.World, id: number, kind = fleet[id]) {
+    this.kind = kind
     const [l, w, h, mass] = sizes[this.kind]
     this.length = l
     this.width = w
@@ -95,8 +95,7 @@ export class Motorist {
   steer(cars: Motorist[], drive: Drive) {
     const r = road[this.index],
       p = this.position,
-      v = this.body.linvel(),
-      omega = this.body.angvel().y
+      v = this.body.linvel()
     const offset = (p.x - r.p.x) * r.right.x + (p.z - r.p.z) * r.right.z
     const side = v.x * r.right.x + v.z * r.right.z
     const forward = (v.x * r.f.x + v.z * r.f.z) * this.sign
@@ -132,10 +131,23 @@ export class Motorist {
         -12,
         12,
       ) * strength
+    this.follow(offset, forward, side, acceleration, lateral, v)
+  }
+  protected follow(
+    offset: number,
+    forward: number,
+    side: number,
+    acceleration: number,
+    lateral: number,
+    v: R.Vector,
+  ) {
+    const r = road[this.index],
+      p = this.position
+    const strength = clamp(1 - this.stunned, 0.04, 1)
     const course = r.yaw + (this.sign < 0 ? Math.PI : 0) - Math.atan2(side * this.sign, Math.max(7, forward))
     const delta = Math.atan2(Math.sin(course - this.yaw), Math.cos(course - this.yaw))
     const spin = damp(
-      omega,
+      this.body.angvel().y,
       clamp(delta * 5 - r.curve * forward * this.sign, -1.6, 1.6),
       2 + strength * 9,
       dt,

@@ -37,6 +37,10 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 
 **Keep the chain alive.** Land the next move within five seconds. At ×2 a SkyDrone flies your banner over the road. At ×4 a pair of drones takes over. A crash breaks the streak, but you keep the zones you earned.
 
+**Race the three rivals.** Your position appears next to race time. The pink, blue and violet markers on the minimap are competitors. City Takeover is scored separately.
+
+**Time your nitro.** Hold Shift to progress from blue to amber to pink. Release when the amber RELEASE cue appears, then press Shift again within 0.27 seconds. A perfect input jumps to stage III and saves 35% fuel for the first 0.8 seconds. Release Space after 10 clean metres of drift for a short kick. A 15 m drift still earns a city claim.
+
 **Try the Howrah jump.** At 2.31 km, line up with the left ramp above 170 km/h. Steer just after takeoff for a 360. Tap <kbd>Space</kbd> just before landing for extra nitro and Skyburst charge. The other three ramps are marked on the map.
 
 > **Bring your own banner** · Choose a PNG, JPEG or WebP up to 10 MB. A 2:1 image fills the board. Optional QR artwork appears on the setup and results screens. Both files stay in your browser and clear on reload.

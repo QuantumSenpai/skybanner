@@ -3,13 +3,13 @@ import { road, wrap } from './circuit.ts'
 import type { Drive } from './drive.ts'
 
 export const cameraTune = {
-  distance: 6.32,
+  distance: 5.45,
   height: 2.16,
-  fov: 51,
-  extraFov: 7,
+  fov: 65,
+  extraFov: 20,
   lead: 0.067,
   inertia: 9,
-  boostFov: 63,
+  boostFov: 95,
 }
 export class Chase {
   camera = new T.PerspectiveCamera(51, 1, 0.08, 750)
@@ -18,7 +18,8 @@ export class Chase {
   distance = 6.32
   elevation = 2.16
   pitch = 0.157
-  baseFov = 51
+  roll = 0
+  spring = 0
   heading = 0
   boost = 0
   height = 0
@@ -43,15 +44,28 @@ export class Chase {
     this.slope = damp(this.slope, d.grade, 6)
     this.look = damp(this.look, T.MathUtils.clamp(bend, -0.38, 0.38) * t.lead * speed, 5)
     const mode = this.cinema ? 2 : this.mode
-    this.distance = damp(this.distance, (mode === 1 ? 8.55 : mode === 2 ? 6.82 : t.distance) + d.pitch * 4, 6)
+    const target =
+      (mode === 1 ? 7.6 : mode === 2 ? 5.95 : t.distance) + d.pitch * 3 + speed * 0.49 + d.boost * 0.58
+    const lag = this.distance - target
+    const decay = Math.exp(-10 * delta)
+    const impulse = (this.spring + 10 * lag) * delta
+    this.distance = snap ? target : target + (lag + impulse) * decay
+    this.spring = snap ? 0 : (this.spring - 10 * impulse) * decay
     this.elevation = damp(this.elevation, mode === 1 ? 3.04 : mode === 2 ? 1.56 : t.height, 6)
     this.pitch = damp(this.pitch, mode === 1 ? 0.201 : mode === 2 ? 0.087 : 0.157, 6)
-    this.baseFov = damp(this.baseFov, mode === 1 ? 48 : mode === 2 ? 53 : t.fov, 6)
+    this.roll = damp(this.roll, T.MathUtils.clamp(d.slip, -0.45, 0.45) * d.drift * 0.081, 8)
     const aspect = cam.aspect
     if (cam.view?.enabled) cam.clearViewOffset()
     this.boost = damp(this.boost, d.boost, 7)
-    const fov = menu ? 42 : T.MathUtils.lerp(this.baseFov + t.extraFov * speed, t.boostFov, this.boost)
-    cam.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.8, 1.77 / aspect)) * 180) / Math.PI
+    const fov = menu ? 42 : T.MathUtils.lerp(t.fov + t.extraFov * speed, t.boostFov, this.boost)
+    cam.fov =
+      (2 *
+        Math.atan(
+          Math.tan((fov * Math.PI) / 360) *
+            (menu ? Math.min(1.8, 1.77 / aspect) : T.MathUtils.clamp(16 / 9 / aspect, 0.85, 1.22)),
+        ) *
+        180) /
+      Math.PI
     cam.updateProjectionMatrix()
     if (menu) {
       const portrait = aspect < 1
@@ -69,7 +83,7 @@ export class Chase {
       } else cam.setViewOffset(aspect, 1, -0.195 * aspect, 0, aspect, 1)
       return
     }
-    const dist = this.distance + speed * 0.24 + this.boost * 0.28
+    const dist = this.distance
     const x = Math.sin(this.heading) * dist,
       z = Math.cos(this.heading) * dist
     // Retract the boom when reversing or turning across a barrier.
@@ -98,7 +112,7 @@ export class Chase {
     cam.rotation.set(
       -this.pitch - Math.min(0.093, d.airborne * 0.09) + this.slope - (1 - fraction) * 0.57,
       this.heading + this.look,
-      0,
+      this.roll,
       'YXZ',
     )
     if (ready > 0) {

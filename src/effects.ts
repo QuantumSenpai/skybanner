@@ -47,6 +47,7 @@ export class Effects {
       side: T.DoubleSide,
     }),
   )
+  private flameColors: T.Color[] = []
   private flames = new T.Group()
   constructor(scene: T.Scene, car: Car) {
     this.sparks.visible = false
@@ -99,12 +100,14 @@ export class Effects {
           }),
         )
         jet.scale.set(radius, radius, length)
+        if (radius > 0.05) this.flameColors.push(jet.material.color)
         nozzle.add(jet)
       }
       const glow = new T.Sprite(
         new T.SpriteMaterial({ map, color: 0x207dff, depthWrite: false, blending: T.AdditiveBlending }),
       )
       glow.scale.set(0.39, 0.39, 1)
+      this.flameColors.push(glow.material.color)
       nozzle.add(glow)
       this.flames.add(nozzle)
     }
@@ -246,6 +249,8 @@ export class Effects {
     }
     this.flames.visible = d.boost > 0.04
     if (!this.flames.visible) return
+    const tint = d.stages.stage === 3 ? 0xff26c9 : d.stages.stage === 2 ? 0xff870c : 0x168eff
+    for (const color of this.flameColors) color.setHex(tint)
     this.flames.children.forEach((jet, i) => {
       const power =
         d.boost * (0.82 + 0.12 * Math.sin(d.ticks * 1.13 + i * 3) + 0.06 * Math.sin(d.ticks * 0.75 + i))

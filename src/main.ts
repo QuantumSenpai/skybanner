@@ -12,6 +12,8 @@ import { Effects } from './effects.ts'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { Drive, dt, models, tune } from './drive.ts'
+import { RaceTime } from './raceTime.ts'
+import { Rivals } from './rivals.ts'
 import { Traffic } from './traffic.ts'
 import { Car, trafficModel } from './car.ts'
 import { Chase } from './camera.ts'
@@ -138,6 +140,8 @@ car.root.add(headlights, headlights.target)
 const effects = new Effects(scene, car)
 const charge = get('charge'),
   nitro = get('nitro'),
+  stage = nitro.querySelector('small')!,
+  position = get('position'),
   drift = get('drift'),
   lines = get('lines')
 for (let i = 0; i < 36; i++) {
@@ -149,7 +153,10 @@ for (let i = 0; i < 36; i++) {
 await physics
 const drive = new Drive()
 const traffic = new Traffic(drive.world)
-const cars = traffic.cars.map(trafficModel)
+const rivals = new Rivals(drive, traffic)
+const raceTime = new RaceTime()
+const field = [...traffic.cars, ...rivals.cars]
+const cars = field.map((c, i) => trafficModel(c, i, rivals.cars[i - traffic.cars.length]?.color))
 for (const car of cars) scene.add(car.root)
 let nearUntil = 0
 drive.onEvent = (e, d) => {
@@ -192,7 +199,8 @@ function screen(next: string) {
   }
   radio.pause()
   audio?.mute()
-  get('total').textContent = next === 'finished' ? 'City ' + chain.percent + '% taken over' : ''
+  get('total').textContent =
+    next === 'finished' ? 'P' + rivals.rank + ' / 4 · City ' + chain.percent + '% taken over' : ''
   if (next === 'start') {
     get('tag').textContent = 'TAKE OVER THE CITY'
     get('result').textContent = ''
@@ -210,6 +218,8 @@ function start(next = 'playing') {
   drive.spec = models[car.model]
   drive.restart()
   traffic.reset()
+  rivals.reset()
+  raceTime.reset()
   nearUntil = 0
   effects.reset()
   launch = new Launch()
@@ -301,6 +311,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyR') {
     drive.recover()
+    raceTime.reset()
     chain.recover()
     traffic.clearRecovery(drive)
     nearUntil = 0
@@ -320,7 +331,7 @@ window.addEventListener('blur', () => {
 })
 const held = (key: string, arrow: string) => keys.has('Key' + key) || keys.has('Arrow' + arrow)
 function updateHUD() {
-  if (!chase.cinema) minimap(map, drive, traffic)
+  if (!chase.cinema) minimap(map, drive, traffic, rivals)
   const distance = wrap(gates[drive.nextGate] - drive.index) * 2
   get('distance').textContent = distance + ' M'
   get('sector').style.transform = 'scaleX(' + Math.max(0, 1 - distance / 566) + ')'
@@ -331,7 +342,18 @@ function updateHUD() {
   gate.textContent = '0' + (drive.nextGate + 1) + ' / 08'
   time.textContent = clock(drive.ticks)
   charge.style.transform = 'scaleX(' + drive.charge + ')'
-  nitro.classList.toggle('active', drive.boosting)
+  const boost = drive.stages
+  nitro.dataset.stage = String(boost.stage)
+  stage.textContent = boost.primed
+    ? 'TAP SHIFT'
+    : boost.pulse
+      ? 'II · RELEASE'
+      : boost.perfect
+        ? 'III · PERFECT'
+        : ['NITRO', 'I · NITRO', 'II · SURGE', 'III · MAX'][boost.stage]
+  const passed = drive.ticks < rivals.passUntil
+  position.textContent = (passed ? 'PASS  ' : 'POS  ') + rivals.rank + ' / 4'
+  position.classList.toggle('passed', passed)
   lines.classList.toggle('running', rush > 0)
   lines.style.opacity = String(rush * (0.34 + drive.boost * 0.66))
   percent.textContent = chain.percent + '%'
@@ -347,6 +369,8 @@ function updateHUD() {
         : drive.ticks < chain.until
           ? chain.message
           : ''
+  if (drive.ticks < drive.exitUntil && drive.skills.assist && drive.ticks >= chain.until)
+    drift.textContent = 'CLEAN EXIT'
   gear.textContent = drive.reverse ? 'R' : String(drive.gear)
   rpm.style.strokeDashoffset = String(1 - drive.rpm / 8000)
   needle.style.transform = 'rotate(' + Math.min(226, drive.speed * 3.6 * 0.705) + 'deg)'
@@ -379,7 +403,7 @@ function frame(now: number) {
     return
   }
   dirty = false
-  acc += elapsed
+  acc += mode === 'playing' ? raceTime.advance(elapsed) : elapsed
   const stepped = acc >= dt
   while (acc >= dt) {
     acc -= dt
@@ -391,6 +415,7 @@ function frame(now: number) {
       continue
     }
     traffic.before(drive)
+    rivals.before(drive)
     drive.step(
       held('W', 'Up'),
       held('S', 'Down'),
@@ -399,6 +424,7 @@ function frame(now: number) {
       keys.has('ShiftLeft') || keys.has('ShiftRight'),
     )
     traffic.after(drive)
+    rivals.after(drive)
     if (drive.shock) car.markImpact(drive)
     impactFlash = Math.max(drive.shock, impactFlash * 0.84)
     const lastCombo = chain.combo
@@ -414,6 +440,10 @@ function frame(now: number) {
         chain.combo !== lastCombo ? chain.combo : 0,
       )
     effects.step(drive, high, wetRoad(light))
+    if (!reducedMotion.matches && !drive.finished && raceTime.trigger(drive)) {
+      acc = dt * 0.999
+      break
+    }
     if (drive.finished) {
       finishTime = 0
       screen(reducedMotion.matches ? 'finished' : 'finishCam')
@@ -462,6 +492,10 @@ function frame(now: number) {
   const x = Math.sin(chase.heading),
     z = Math.cos(chase.heading)
   for (const [i, c] of cars.entries()) {
+    if (i >= traffic.cars.length && !field[i].body.isEnabled()) {
+      c.root.visible = false
+      continue
+    }
     c.update(alpha, chase.camera.position, high)
     const dx = c.root.position.x - car.root.position.x,
       dz = c.root.position.z - car.root.position.z
@@ -471,8 +505,8 @@ function frame(now: number) {
       !finishing &&
       (mode === 'start' ||
         behind < 2 ||
-        behind > chase.distance + traffic.cars[i].length / 2 ||
-        Math.abs(dx * z - dz * x) > traffic.cars[i].width / 2 + 0.52)
+        behind > chase.distance + field[i].length / 2 ||
+        Math.abs(dx * z - dz * x) > field[i].width / 2 + 0.52)
   }
   headlights.intensity = light === 2 ? 115 : light ? 53 : 0
   const lobby = mode === 'start'

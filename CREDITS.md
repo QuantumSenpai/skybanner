@@ -1,6 +1,6 @@
 # SkyBanner credits
 
-The game, Kolkata scenery, signs, poster, vehicles, drones and effects are original procedural work under the [project MIT license](LICENSE). Sky FM was created for SkyBanner with OpenAI Sound and looped locally with FFmpeg. See [the shipped notices](public/licenses.txt) for license text, original asset links, authors and edits.
+The game, Kolkata scenery, signs, poster, vehicles, rival liveries, drones, synthesized nitro effects and visual effects are original procedural work under the [project MIT license](LICENSE). Sky FM was created for SkyBanner with OpenAI Sound and looped locally with FFmpeg. See [the shipped notices](public/licenses.txt) for license text, original asset links, authors and edits.
 
 ## Runtime code and type
 

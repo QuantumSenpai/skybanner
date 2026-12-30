@@ -1,8 +1,9 @@
 import { road, wrap, gates, jumps, strips, crest } from './circuit.ts'
 import type { Drive } from './drive.ts'
+import type { Rivals } from './rivals.ts'
 import type { Traffic } from './traffic.ts'
 
-export function minimap(canvas: HTMLCanvasElement, d: Drive, traffic: Traffic) {
+export function minimap(canvas: HTMLCanvasElement, d: Drive, traffic: Traffic, rivals: Rivals) {
   const ctx = canvas.getContext('2d')!
   ctx.resetTransform()
   ctx.clearRect(0, 0, 320, 320)
@@ -47,6 +48,13 @@ export function minimap(canvas: HTMLCanvasElement, d: Drive, traffic: Traffic) {
   for (const c of traffic.cars) {
     ctx.beginPath()
     ctx.arc(c.position.x, c.position.z, 5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  for (const c of rivals.cars) {
+    if (!c.body.isEnabled()) continue
+    ctx.fillStyle = '#' + c.color.toString(16).padStart(6, '0')
+    ctx.beginPath()
+    ctx.arc(c.position.x, c.position.z, 9, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.restore()

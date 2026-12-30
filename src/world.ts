@@ -680,8 +680,8 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
             (curb(i + 1) - curb(i - 1)) / 4,
           )
         }
-        if (i % 6 === 0) place(yellow, at(s * (half + 2.32), 0.68), 0.13, 0.12, 0.14, yaw)
-        if (i % 14 === 0) {
+        if (i % 4 === 0) place(yellow, at(s * (half + 2.32), 0.68), 0.13, 0.12, 0.14, yaw)
+        if (i % 10 === 0) {
           place(steel, at(s * (half + 2.88), 4.7), 0.155, 9.4, 0.155, yaw, pole)
           place(steel, at(s * (half + 1.65), 9.53), 2.7, 0.105, 0.138, yaw, cube, -s * 0.17)
           place(street, at(s * (half + 0.31), 9.73), 1.1, 0.135, 0.38, yaw)
@@ -1125,10 +1125,10 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       depthWrite: false,
       blending: T.AdditiveBlending,
     }),
-    2 * Math.ceil(count / 14),
+    2 * Math.ceil(count / 10),
   )
   let lamps = 0
-  for (let i = 0; i < count; i += 14)
+  for (let i = 0; i < count; i += 10)
     for (const s of [-1, 1]) {
       const r = road[i]
       obj.position.copy(r.at(s * (r.half - 2.3), 0.058))

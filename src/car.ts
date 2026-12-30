@@ -853,7 +853,7 @@ for (let i = 0; i < rim.attributes.position.count; i++) {
 rim.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
 const wheelMaterial = new T.MeshLambertMaterial({ vertexColors: true })
 
-export function trafficModel(c: Motorist, id: number) {
+export function trafficModel(c: Motorist, id: number, livery?: number) {
   const root = new T.Group(),
     shell = new T.Group()
   root.add(shell)
@@ -863,11 +863,12 @@ export function trafficModel(c: Motorist, id: number) {
     cargo = bus || kind === 'van',
     short = cargo || kind === 'compact' || kind === 'suv'
   const finish = metal(
-    taxi
-      ? 0xffb310
-      : bus
-        ? 0x158ea8
-        : [0x375775, 0xa53528, 0xd9dddf, 0x334049, 0xe3d7b8, 0x246963, 0x807674][id % 7],
+    livery ??
+      (taxi
+        ? 0xffb310
+        : bus
+          ? 0x158ea8
+          : [0x375775, 0xa53528, 0xd9dddf, 0x334049, 0xe3d7b8, 0x246963, 0x807674][id % 7]),
     0.31,
     0.35,
   )
@@ -984,6 +985,13 @@ export function trafficModel(c: Motorist, id: number) {
   for (const side of [-1, 1]) {
     box(shell, chrome, [0.055, 0.049, 0.23], [side * w * 0.499, belt - 0.17, l * 0.21])
     box(shell, black, [0.054, 0.078, l * 0.85], [side * w * 0.47, 0.28, 0])
+  }
+  if (livery) {
+    box(shell, black, [w * 0.96, 0.055, 0.26], [0, h * 0.81, l * 0.425])
+    for (const s of [-1, 1]) {
+      box(shell, black, [0.04, h * 0.26, 0.09], [w * 0.31 * s, h * 0.68, l * 0.425])
+      box(shell, white, [0.15, 0.025, l * 0.22], [s * 0.13, h + 0.044, 0])
+    }
   }
   bake(shell)
   const details = shell.children.filter((part) => {

@@ -120,7 +120,8 @@ export function createSound() {
     pass = voice(false, 'bandpass', 1, pan),
     rotor = voice(true, 'lowpass', 0.5)
   const air = voice(false, 'lowpass', 0.5)
-  let hit = 0,
+  let stage = 0,
+    hit = 0,
     shift = 0,
     gas = 0,
     thunder = -1
@@ -153,7 +154,7 @@ export function createSound() {
     reset() {
       for (const src of transients) src.stop()
       transients.clear()
-      shift = gas = hit = 0
+      stage = shift = gas = hit = 0
       thunder = -1
       wind(200, 0)
       jet(200, 0)
@@ -267,7 +268,11 @@ export function createSound() {
           : Math.min(0.57, d.drift * Math.abs(d.slip) * 1.25 + (d.braking ? d.speed * 0.003 : 0)) *
               (wet ? 0.58 : 1),
       )
-      jet(620 + d.boost * 900, d.boost * 0.18)
+      if (stage !== d.stages.stage) {
+        stage = d.stages.stage
+        if (stage) pulse(250 * stage, 1150 * stage, 0.19, 0.17, true)
+      }
+      jet(620 + d.boost * (680 + stage * 410), d.boost * (0.15 + stage * 0.035))
       hit = Math.max(hit * 0.82, Math.min(2, d.shock * 1.8), d.landing * 0.11)
       thump(230 + hit * 180, hit)
     },

@@ -1,5 +1,6 @@
 import R from '@dimforge/rapier3d-compat'
 import { Vector3, MathUtils } from 'three'
+import { Nitro } from './nitro.ts'
 import { Skills } from './skills.ts'
 import { ramps, works, gates, nearest, ribbon, road, wrap, count } from './circuit.ts'
 
@@ -88,7 +89,9 @@ export class Drive {
   driftTime = 0
   driftDistance = 0
   private direction = 0
-  private progress = 0
+  progress = 0
+  stages = new Nitro()
+  exitUntil = 0
   private furthest = 0
   onNewRoad = true
   private lockout = 0
@@ -202,6 +205,8 @@ export class Drive {
     this.nitro(false)
     this.drift = this.slip = this.driftTime = this.driftDistance = this.boost = this.lockout = 0
     this.empty = false
+    this.stages = new Nitro()
+    this.exitUntil = 0
     const r = road[this.index]
     this.position.copy(r.at(-r.half * 0.25, tune.height))
     this.previous.copy(this.position)
@@ -293,8 +298,9 @@ export class Drive {
       limit = Math.min(90 - 24 * Math.abs(this.steering), Math.sqrt((0.88 * grip) / curvature))
     }
     this.nitro(!burst && !free && shift && !stop && forward >= -0.01 && !this.empty && this.charge > 0)
+    this.stages.step(this.boosting, !shift && !stop && !burst && !free && !this.empty)
     if (this.boosting) {
-      this.charge = Math.max(0, this.charge - dt / t.nitroDuration)
+      this.charge = Math.max(0, this.charge - (dt * this.stages.drain) / t.nitroDuration)
       if (this.charge < 1e-8) {
         this.charge = 0
         this.empty = true
@@ -303,21 +309,32 @@ export class Drive {
     this.boost = damp(this.boost, this.boosting || free ? 1 : 0, this.boosting ? 14 : 9, dt)
     this.lockout = Math.max(0, this.lockout - dt)
     const canSlide = space && !stop && grounded === 4 && !this.lockout && forward > 0
-    if (!this.direction && canSlide && !off && forward >= t.driftMin && Math.abs(this.steering) > 0.18) {
-      this.direction = -Math.sign(this.steering)
+    if (!this.direction && canSlide && !off && forward >= t.driftMin && Math.abs(turn) > 0.18) {
+      this.direction = -Math.sign(turn)
       this.driftTime = this.driftDistance = 0
       this.onEvent?.('driftStart', this)
     }
     if (this.direction && this.steering * this.direction > 0.48) this.direction = -this.direction
+    const exit =
+      this.direction &&
+      !space &&
+      !stop &&
+      !off &&
+      grounded === 4 &&
+      forward >= t.driftMin &&
+      this.driftDistance >= 10 &&
+      this.onNewRoad
     if (!canSlide || forward < t.driftMin * 0.75) this.endDrift('driftComplete')
-    this.drift = clamp(this.drift + dt * (this.direction ? 6 : -1 / t.gripReturn), 0, 1)
+    this.drift = clamp(this.drift + dt * (this.direction ? 9 : -1 / t.gripReturn), 0, 1)
     const slip = forward > 1 ? Math.atan2(lateral, forward) : 0
     const velocity = this.drift ? Math.hypot(forward, lateral) : speed
     const ratio = (velocity * 3.6) / this.spec.speed
     const drag = 0.32 + ratio * ratio * 2.6 + (off ? 1.5 + speed * 0.16 : 0)
     let accel = this.throttle * this.spec.acceleration * (1 - 0.62 * ratio ** 2) * (this.shift ? 0.65 : 1)
     if ((this.boosting || free) && !stop && forward >= 0) {
-      const power = (burst ? 23 : t.nitroAcceleration) * clamp((limit - velocity) / 14, burst ? -0.82 : 0, 1)
+      const power =
+        (burst ? 23 : t.nitroAcceleration * (free ? 1 : this.stages.power)) *
+        clamp((limit - velocity) / 14, burst ? -0.82 : 0, 1)
       accel = MathUtils.lerp(accel, power + drag, this.boost)
     }
     if (stop) accel = forward > 0 ? -Math.min(t.brake, forward / dt) : -4.5 * (1 - speed / t.reverse)
@@ -468,7 +485,14 @@ export class Drive {
       }
     }
     this.skills.step(this, before, fresh, sideOffset, space, turn)
-    if (this.empty) this.nitro(false)
+    if (exit && !this.impact && !this.skills.burst && !this.boosting) {
+      this.skills.assist = Math.max(this.skills.assist, 24)
+      this.exitUntil = this.ticks + 24
+    }
+    if (this.empty) {
+      this.nitro(false)
+      this.stages.step(false)
+    }
     const distance = wrap(gates[this.nextGate] - before)
     if (advance < count / 2 && distance > 0 && distance <= advance) {
       this.finished = ++this.nextGate === gates.length
