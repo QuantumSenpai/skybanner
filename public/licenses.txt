@@ -455,6 +455,9 @@ Asphalt Track — https://polyhaven.com/a/asphalt_track — asphalt_track_diff.j
 Bark Willow — https://polyhaven.com/a/bark_willow — bark_willow_diff.jpg, bark_willow_nor_gl.jpg
 Leafy Grass — https://polyhaven.com/a/leafy_grass — leafy_grass_diff.jpg
 Weathered Brown Planks — https://polyhaven.com/a/weathered_brown_planks — weathered_brown_planks_diff.jpg
+Asphalt Track by Dimitrios Savva. Bark Willow by Dimitrios Savva and Dario Barresi.
+Leafy Grass by Charlotte Baglioni. leafy_grass_diff.ktx2 is a flipped 256 px BC1 sRGB derivative
+of the shipped JPG with nine mip levels. Weathered Brown Planks by Dimitrios Savva and Rico Cilliers.
 
 Skybanner • local sound effects
 Field recordings from Performance Cars, muted.io (CC0)
@@ -469,6 +472,7 @@ https://opengameart.org/content/car-tire-squeal-skid-loop
 https://creativecommons.org/licenses/by/3.0/
 OpenGameArt files sourced via https://huggingface.co/datasets/harpreetsahota/grand-theft-gpu-assets/tree/main/audio-opengameart
 Metal and glass hits from Kenney Impact Sounds (CC0), converted to mono WAV
+https://kenney.nl/assets/impact-sounds
 https://github.com/Boyquotes/kenney-impact-sounds-for-godot
 Additional Poly Haven assets (CC0), downsampled JPG
 Qwantani skies by Greg Zaal and Jarod Guest

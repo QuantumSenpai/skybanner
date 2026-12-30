@@ -1,0 +1,16 @@
+# Stage 0 findings · 677841f
+
+No gameplay or interface repairs were authorized for the baseline. Recheck these at the next relevant approval.
+
+| Severity | Reproduction and observation | Workaround or follow-up |
+|---|---|---|
+| Medium | At 1280×720 choose a square QR on the grid. The right edge of Garage covers part of the QR including its margin. Desktop CSS places #qr absolutely relative to the setup controls. Artwork fitting also guarantees no quiet zone on a square input. | Include a white margin in the source. The results view separates QR and Garage. Verify scanning after layout repair. |
+| Medium | Changing from Afternoon to Sunset on a busy browser run showed a black sky in a bridge capture before the new sky settled. The isolated repeat was clear after 1.05 s. The background switches to a lazily loaded texture. | Allow loading to settle. Check cold preset transitions on slower networks. |
+| Medium | Start the first race or open Garage. Intervals above 50 ms appeared during countdown and first garage use. No such interval in the four measured driving spans. | Profile loading and first-use shaders separately. See [timings](PERFORMANCE.md). |
+| Medium | Inspect the initial road, traffic and offset ramps. Four marked lanes, oncoming traffic, fixed lateral ramp edges, distance-based recycling and unprotected landing ranges constrain passing. Recovery clears nearby ambient cars without checking rival occupancy. | Use R if trapped. Stage 1 needs circulation, landing and occupancy tests. Visible recycling and recovery overlap were not proven in these laps. |
+| Medium | Decode pass.mp3 and pop.mp3 to float. Peaks exceed unity. The tyre loop endpoints differ by 0.131. | Check gain, provenance and loop seams in isolation before Stage 3. Audible clipping is unconfirmed. |
+| Low | The automated driver reaches full takeover in 39.35 simulation seconds. Repeated shop fronts, planar wet reflections and simplified vehicle glass and lights are visible at racing distance. | Human balance and art review before tuning. Keep current reward rules. |
+
+The short SFX-only Web Audio capture after the dynamics compressor measured −19.8 dB mean and −6.7 dB peak with FFmpeg volumedetect. Starter, rising engine note, pulse, rushing boost, tyre sound and an abrupt drop on recovery were audible. The tab video had silent audio in headless Chrome. The separate mix recording is a different run. No speaker, full music mix or long-loop assessment.
+
+NOT MEASURED — human keyboard laps, cross-browser and real mobile hardware, QR scanning from a stream, OBS, repeated-upload memory soak and sustained heat or battery effects. This audit used local test images. It did not verify every malformed file permutation. No raw asset download or mesh-level analysis was performed for rejected listings.
