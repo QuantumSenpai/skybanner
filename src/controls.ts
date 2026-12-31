@@ -5,6 +5,7 @@ const bindings: Record<string, string> = {
 export class Controls {
   private sources = new Map<number | string, string>()
   private held = new Set<string>()
+  private pendingTurn?: { id: number; direction: number }
   private brakeAt = -Infinity
   private buttons?: NodeListOf<HTMLButtonElement>
 
@@ -15,19 +16,32 @@ export class Controls {
   get drift() { return this.held.has('Space') }
   get nitro() { return this.held.has('ShiftLeft') }
 
+  // A complete touch can land between two physics updates.
+  sampleTurn() {
+    const turn = this.pendingTurn?.direction ?? this.turn
+    this.pendingTurn = undefined
+    return turn
+  }
+
   // Pointer IDs and keyboard codes can hold the same action independently.
   set(source: number | string, code: string, now: number, tap = true) {
     if (!code && !this.sources.has(source)) return false
     const braking = this.brake
     // A finger between buttons is neutral until it slides onto the next button.
+    this.sources.delete(source)
     if (code || !tap) this.sources.set(source, bindings[code] ?? code)
-    else this.sources.delete(source)
     this.held.clear()
     this.pedalAssist = false
     for (const [id, key] of this.sources) {
+      // The most recent thumb wins until it lifts, including slides across the pad.
+      if (typeof id === 'number' && (key === 'KeyA' || key === 'KeyD'))
+        this.held.delete(key === 'KeyA' ? 'KeyD' : 'KeyA')
       this.held.add(key)
       if (typeof id === 'number' && (key === 'Space' || key === 'ShiftLeft')) this.pedalAssist = true
     }
+    if (typeof source === 'number' && (code === 'KeyA' || code === 'KeyD'))
+      this.pendingTurn = { id: source, direction: this.turn }
+    else if (!tap && source === this.pendingTurn?.id) this.pendingTurn = undefined
     if (this.buttons)
       for (const button of this.buttons)
         button.classList.toggle('held', this.held.has(button.dataset.key!))
@@ -40,6 +54,7 @@ export class Controls {
 
   clear(recover = false) {
     this.brakeAt = -Infinity
+    this.pendingTurn = undefined
     for (const [id, key] of this.sources)
       if (!recover || key === 'ShiftLeft' || key === 'Space') this.set(id, '', 0)
   }
@@ -63,7 +78,10 @@ export class Controls {
     }
     pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = (event) => {
       if (!this.sources.has(event.pointerId)) return
-      if (event.type !== 'pointerup' && this.sources.get(event.pointerId) === 'KeyS') this.brakeAt = -Infinity
+      if (event.type !== 'pointerup') {
+        if (this.sources.get(event.pointerId) === 'KeyS') this.brakeAt = -Infinity
+        if (this.pendingTurn?.id === event.pointerId) this.pendingTurn = undefined
+      }
       this.set(event.pointerId, '', event.timeStamp)
     }
   }

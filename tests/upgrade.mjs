@@ -29,11 +29,16 @@ function place(index, offset, speed, angle = 0) {
 }
 
 for (const side of [-1, 1]) {
-  d.restart()
-  place(0, 0, 60)
-  for (let i = 0; i < 18; i++) d.step(true, false, side)
-  for (let i = 0; i < 5; i++) d.step(true, false, -side)
-  assert.ok(side * d.body.angvel().y > 0, 'countersteering reverses yaw within five ticks at speed')
+  for (const touch of [false, true]) {
+    d.restart()
+    place(0, 0, 60)
+    for (let i = 0; i < 18; i++) {
+      d.step(true, false, side, false, false, touch)
+      if (touch && !i) assert.ok(side * d.steering > 0.23, 'touch responds on the first tick at speed')
+    }
+    for (let i = 0; i < (touch ? 3 : 5); i++) d.step(true, false, -side, false, false, touch)
+    assert.ok(side * d.body.angvel().y > 0, 'countersteering reverses yaw within three touch or five keyboard ticks')
+  }
   for (const index of [0, 1040]) {
     d.restart()
     place(index, side * (road[index].barrier - 2.39), 38, side * 0.1)
@@ -93,18 +98,31 @@ input.set(1, 'KeyA', 0)
 input.set(2, 'KeyW', 10)
 input.set(3, 'ShiftLeft', 20)
 assert.ok(input.gas && input.nitro && input.turn === -1)
+input.set(4, 'KeyD', 21)
+assert.equal(input.turn, 1, 'the newest arrow wins while thumbs overlap')
+input.set(4, '', 22)
+assert.equal(input.turn, -1, 'releasing it resumes the held arrow')
+assert.equal(input.sampleTurn(), 1, 'a quick countersteer is registered before returning to the held arrow')
+assert.equal(input.sampleTurn(), -1)
 input.set(2, '', 30)
 assert.ok(input.gas && input.nitro, 'nitro keeps the throttle open')
 input.set(3, 'Space', 40, false)
 assert.ok(input.gas && input.drift && !input.nitro)
 input.set(1, '', 42, false)
-assert.ok(input.gas && !input.turn, 'sliding off the arrow stops steering')
+assert.ok(input.gas && !input.turn && !input.sampleTurn(), 'sliding off the arrow stops steering')
 input.set(1, 'KeyA', 46, false)
 input.set('ArrowUp', 'ArrowUp', 50)
 input.clear(true)
 assert.ok(input.gas && !input.drift && input.turn === -1)
 input.clear()
 assert.ok(!input.gas && !input.turn)
+input.set(1, 'KeyD', 51)
+input.set(1, '', 59)
+assert.equal(input.sampleTurn(), 1, 'a quick tap between ticks still steers once')
+assert.equal(input.sampleTurn(), 0)
+input.set(1, 'KeyA', 61)
+input.clear()
+assert.equal(input.sampleTurn(), 0, 'pause clears pending steering')
 for (const id of [1, 'KeyS', 'ArrowDown']) {
   const brake = typeof id === 'number' ? 'KeyS' : id
   assert.equal(input.set(id, brake, 0), false)

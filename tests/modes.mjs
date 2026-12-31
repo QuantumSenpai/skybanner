@@ -27,7 +27,22 @@ function start(name, ambient = true) {
   return run
 }
 const enabled = () => d.field.filter((c) => c.body.isEnabled()).length
+const bridge = start('cruise', false)
+for (const [tick, progress, until] of [
+  [1, 999, 0],
+  [2, 1000, 152],
+  [3, 999, 152],
+  [4, 1000, 152],
+  [5000, count + 1000, 5150],
+]) {
+  d.ticks = tick
+  d.index = wrap(progress)
+  d.progress = progress
+  bridge.step(d)
+  assert.equal(bridge.creditUntil, until, 'Howrah credit appears once per lap')
+}
 const cruise = start('cruise', false)
+assert.equal(cruise.creditUntil, 0)
 assert.equal(enabled(), 0)
 d.index = d.progress = count - 1
 d.nextGate = 7

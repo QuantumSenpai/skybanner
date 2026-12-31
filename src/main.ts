@@ -183,7 +183,8 @@ const charge = get('charge'),
   nitro = get('nitro'),
   stage = nitro.querySelector('small')!,
   position = get('position'),
-  drift = get('drift'),
+  drift = get('cue'),
+  bridgeCredit = get('bridgeCredit'),
   lines = get('lines')
 const rayCount = touch ? 18 : 36
 for (let i = 0; i < rayCount; i++) {
@@ -484,12 +485,12 @@ function updateHUD() {
   const boost = drive.stages
   nitro.dataset.stage = String(boost.stage)
   stage.textContent = boost.primed
-    ? (touch ? 'TAP NITRO' : 'TAP SHIFT')
+    ? (touch ? 'TAP BOOST' : 'TAP SHIFT')
     : boost.pulse
       ? 'II · RELEASE'
       : boost.perfect
         ? 'III · PERFECT'
-        : ['NITRO', 'I · NITRO', 'II · SURGE', 'III · MAX'][boost.stage]
+        : ['BOOST', 'I · BOOST', 'II · SURGE', 'III · MAX'][boost.stage]
   const passed = drive.ticks < rivals.passUntil
   position.textContent = run.racing
     ? (passed ? '+' + rivals.placesGained + '  P' : 'POS  ') + rivals.rank + ' / 4'
@@ -500,11 +501,12 @@ function updateHUD() {
   percent.textContent = chain.percent + '%'
   zones.style.width = chain.percent + '%'
   combo.hidden = !chain.combo
-  combo.firstElementChild!.textContent = 'SKYCHAIN  ×' + chain.combo
+  combo.firstElementChild!.textContent = 'SKY BANNER  ×' + chain.combo
   timer.style.transform = 'scaleX(' + Math.max(0, (chain.expires - drive.ticks) / windowTicks) + ')'
+  bridgeCredit.toggleAttribute('hidden', drive.ticks >= run.creditUntil)
   drift.textContent =
     drive.ticks < nearUntil
-      ? 'CLEAN PASS  +14% NITRO'
+      ? 'CLEAN PASS  +14% BOOST'
       : drive.drift && drive.driftDistance > 0 && drive.ticks >= chain.until
         ? 'DRIFT  ' + Math.round(drive.driftDistance) + ' M'
         : drive.ticks < chain.until
@@ -564,6 +566,7 @@ function frame(now: number) {
   while (acc >= dt) {
     acc -= dt
     if (mode !== 'playing') continue
+    const turn = input.sampleTurn()
     if (launch.remaining) {
       launch.step(input.gas)
       if (launch.perfect) drive.skills.assist = 35
@@ -572,7 +575,7 @@ function frame(now: number) {
     }
     if (run.ambient) traffic.before(drive)
     if (run.racing) rivals.before(drive, run.name === 'monsoon' ? drive.surfaceGrip : 1)
-    drive.step(input.gas, input.brake, input.turn, input.drift, input.nitro)
+    drive.step(input.gas, input.brake, turn, input.drift, input.nitro, touch)
     if (run.ambient) traffic.after(drive, chase.camera)
     if (run.racing) rivals.after(drive)
     if (drive.shock) car.markImpact(drive)

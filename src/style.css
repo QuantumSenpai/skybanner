@@ -290,7 +290,24 @@ small {
   color: var(--gold);
   font: var(--display);
   font-size: clamp(20px, 2.6vw, 44px);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#cue {
   white-space: pre;
+}
+#bridgeCredit {
+  margin: 4px auto 0;
+  width: fit-content;
+  padding: 3px 9px;
+  color: white;
+  background: #06142699;
+  border-radius: 5px;
+  font-size: clamp(12px, 2vmin, 16px);
+}
+#bridgeCredit b {
+  color: var(--gold);
 }
 #lines {
   position: absolute;
@@ -1554,7 +1571,7 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   padding: 0;
   margin: 0;
   color: white;
-  background: #09172bc9;
+  background: #09172b85;
   border: 1px solid #e1f4ff66;
   border-radius: 10px;
 }
@@ -1602,9 +1619,18 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   width: var(--pedal);
   height: var(--pedal);
   font-size: clamp(16px, 4.6vmin, 25px);
-  box-shadow: inset 0 -4px #03081755;
+  box-shadow: inset 0 -3px #03081733;
   border-radius: 22%;
   transition: none;
+}
+#pad [data-key='KeyA'], #pad [data-key='KeyD'] {
+  position: relative;
+}
+/* Keep the visual gap tappable when sliding between arrows. */
+#pad :is([data-key='KeyA'], [data-key='KeyD'])::before {
+  content: '';
+  position: absolute;
+  inset: -1px calc(-1px - var(--gap) / 2);
 }
 #pad svg {
   stroke-width: 4;
@@ -1623,19 +1649,19 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   stroke-width: 2;
 }
 #pad [data-key='KeyW'] {
-  background: var(--gold);
+  background: #ffce17bc;
   color: #081421;
 }
 #pad [data-key='KeyS'] {
-  background: #9b242dec;
+  background: #9b242da8;
   border-color: #ff9987;
 }
 #pad [data-key='ShiftLeft'] {
   color: #04172a;
-  background: #61dff8;
+  background: #61dff8bc;
 }
 #pad button.held, #pad .pedals button.held {
-  background: white;
+  background: #ffffffcf;
   color: #061426;
   box-shadow: inset 0 0 0 3px var(--gold);
 }
@@ -1647,14 +1673,14 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   min-height: 46px;
   border: 1px solid currentColor;
   border-radius: 10px;
-  background: #09172bc9;
+  background: #09172b85;
 }
 #ability:disabled {
   cursor: default;
   opacity: 1;
 }
 .touch #ability.full {
-  background: var(--gold);
+  background: #ffce17bc;
   color: #081421;
   border-color: white;
   box-shadow: 0 0 15px #ffce1799;

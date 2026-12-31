@@ -132,7 +132,7 @@ export function displays(scene: T.Scene, camera: T.PerspectiveCamera, art: T.Mes
   }
   ctx.fillStyle = '#eff5ff'
   ctx.font = '900 75px sans-serif'
-  ctx.fillText('SKYCHAIN', 76, 147, 365)
+  ctx.fillText('SKY BANNER', 76, 147, 395)
   ctx.font = 'bold 24px sans-serif'
   ctx.fillStyle = '#ffce17'
   ctx.fillText('DRIFT   /   NEAR MISS', 82, 190)

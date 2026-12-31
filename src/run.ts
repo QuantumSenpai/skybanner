@@ -21,6 +21,8 @@ export class Run {
   passes = 0
   drift = 0
   landings = 0
+  creditUntil = 0
+  private nextBridge = 1000
   splits: number[] = []
   best: number[] = []
   invalid = false
@@ -61,6 +63,10 @@ export class Run {
   }
 
   step(d: Drive) {
+    if (d.progress >= this.nextBridge) {
+      this.creditUntil = d.ticks + 150
+      this.nextBridge += count
+    }
     if (this.name === 'takeover' && d.skills.landings > this.landings) this.chain.landing()
     this.landings = d.skills.landings
     this.peak = Math.max(this.peak, d.speed)

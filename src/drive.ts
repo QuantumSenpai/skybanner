@@ -298,7 +298,7 @@ export class Drive {
     this.suspension.fill(0)
     if (!grid) this.onRecover?.()
   }
-  step(gas: boolean, stop: boolean, turn: number, space = false, shift = false) {
+  step(gas: boolean, stop: boolean, turn: number, space = false, shift = false, touch = false) {
     if (this.finished) return
     this.ticks++
     if (this.wreck) {
@@ -362,7 +362,8 @@ export class Drive {
     // Keep small taps precise but unwind sustained lock quickly on release or reversal.
     const unwind = MathUtils.smoothstep(Math.abs(this.steering), 0.25, 0.8)
     const rate = turn ? response + (turn * this.steering < 0 ? 24 * unwind : 0) : t.returnRate + 10 * unwind
-    this.steering = damp(this.steering, turn, rate, dt)
+    const sensitivity = touch ? 1.7 : 1
+    this.steering = damp(this.steering, turn, rate * sensitivity, dt)
     this.throttle = damp(this.throttle, gas && !stop ? 1 : 0, gas ? 10 : 20, dt)
     this.braking = (stop && forward > 0.1) || (gas && forward < -0.1)
     if (speed > (t.shiftAt[this.gear - 1] ?? Infinity)) {
@@ -450,7 +451,8 @@ export class Drive {
       -grip / (speed + 1),
       grip / (speed + 1),
     )
-    let yawRate = damp(omega, yawTarget, turn * omega > 0 && turn * yawTarget < 0 ? 24 : 12, dt)
+    const yawResponse = turn * omega > 0 && turn * yawTarget < 0 ? 24 : 12
+    let yawRate = damp(omega, yawTarget, yawResponse * sensitivity, dt)
     // A nose pinned to a rail has no forward speed to generate steering torque.
     if (steeringAway && gas && !stop && this.speed < 6 && turn * Math.sin(this.yaw - r.yaw) > 0.1)
       yawRate = damp(omega, -turn * 2.4, 16, dt)

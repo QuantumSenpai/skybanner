@@ -585,8 +585,8 @@ function coupe(fastback: boolean) {
     }
     if (s > 0) {
       for (let i = 0; i < 5; i++) box(body, trim, [0.96, 0.016, 0.04], [0, hood - 0.32 + i * 0.04, -2.38])
-      box(body, black, [0.916, 0.117, 0.08], [0, 0.299, -2.354])
-      box(body, black, [0.63, 0.188, 0.035], [0, 0.449, 2.38])
+      box(body, black, [0.916, 0.18, 0.08], [0, 0.292, -2.354])
+      box(body, black, [0.85, 0.24, 0.035], [0, 0.449, 2.38])
       box(body, brake, [0.383, 0.022, 0.021], [0, 0.795, 2.396])
     }
     for (const dy of [0, 0.079]) {
@@ -665,8 +665,9 @@ export class Car {
     this.wing.visible = id !== 2
     for (const panel of this.panels) panel.visible = !id
     paint.color.set(color)
-    if (this.plateText === (label || 'SKYBANNER')) return
-    this.plateText = label || 'SKYBANNER'
+    const text = label || 'SKY BANNER'
+    if (this.plateText === text) return
+    this.plateText = text
     const c = this.plate.image.getContext('2d')!
     c.fillStyle = '#eff0de'
     c.fillRect(0, 0, 512, 128)
@@ -743,8 +744,8 @@ export class Car {
     this.plate.image.height = 128
     this.plate.colorSpace = T.SRGBColorSpace
     const plate = new T.MeshBasicMaterial({ map: this.plate, toneMapped: false })
-    mesh(this.body, new T.PlaneGeometry(0.572, 0.143), plate, 0, 0.449, 2.406)
-    mesh(this.body, new T.PlaneGeometry(0.478, 0.119), plate, 0, 0.292, -2.407).rotation.y = Math.PI
+    mesh(this.body, new T.PlaneGeometry(0.8, 0.2), plate, 0, 0.449, 2.406)
+    mesh(this.body, new T.PlaneGeometry(0.6, 0.15), plate, 0, 0.292, -2.407).rotation.y = Math.PI
     this.glow.position.set(0, 0.49, 2.64)
     strip(
       this.wing,
