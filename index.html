@@ -2,9 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10161d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/game.webmanifest" />
     <link rel="preload" crossorigin as="image" href="/surfaces/qwantani_late_afternoon_puresky.jpg" />
     <link rel="preload" crossorigin as="image" href="/surfaces/asphalt_track_diff.jpg" />
     <title>Skybanner</title>
@@ -58,23 +61,55 @@
             ><span>Garage <strong></strong></span>
           </button>
         </div>
+        <p id="tip">Double-tap Brake for a 360° flip. Tap the map for the route.</p>
       </section>
       <section id="recap">
         <canvas id="resultQR" width="768" height="768" aria-label="Your QR image" hidden></canvas>
         <button id="edit">Main menu</button>
       </section>
       <aside>
+        <button data-fullscreen>Fullscreen</button><button id="touch">Touch · Off</button>
         <button id="gauge">Digital</button><button id="light" title="Change conditions">Afternoon</button
         ><button id="quality">Graphics · High</button><button id="music">Sky FM · On</button
         ><button id="sfx">SFX · On</button><button id="sound">Master · On</button>
       </aside>
       <footer>
-        <span><kbd>W</kbd><kbd>S</kbd> Accelerate / Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span
+        <span><kbd>W</kbd><kbd>S</kbd> Gas / Brake ×2 to flip</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span
         ><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Nitro</span
         ><span><kbd>R</kbd> Recover</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Cinema</span
         ><span><kbd>Q</kbd> Burst</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Pause</span>
       </footer>
-      <div id="finishShot">FINISH <span>Enter &nbsp; / &nbsp; Results</span></div>
+      <div id="finishShot">FINISH <button id="results">Results</button></div>
+      <div id="viewStatus" role="status"></div>
+      <div id="tools" role="group" aria-label="Race options">
+        <button id="pause" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+        </button>
+        <button id="camera" aria-label="Change camera" title="Change camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button id="recover" aria-label="Recover car" title="Recover car">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v7h7M4 11a8 8 0 1 1 2 7"/></svg>
+        </button>
+        <button data-fullscreen aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+        </button>
+      </div>
+      <div id="pad" role="group" aria-label="Driving controls">
+        <div>
+          <button data-key="KeyA" aria-label="Steer left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4-8 8 8 8"/></svg>
+          </button>
+          <button data-key="KeyD" aria-label="Steer right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg>
+          </button>
+        </div>
+        <div>
+          <button data-key="Space">Drift</button><button data-key="ShiftLeft">Nitro</button>
+          <button data-key="KeyS" aria-description="Double-tap for a 360 degree flip">Brake</button>
+          <button data-key="KeyW">Gas</button>
+        </div>
+      </div>
       <div id="hud">
         <div id="impact"></div>
         <canvas
@@ -86,10 +121,10 @@
           height="320"
           aria-label="Open full circuit map"
         ></canvas>
-        <div id="ability">
+        <button id="ability">
           <small><kbd>Q</kbd> SKYBURST <b></b></small>
-          <div><div id="power"></div></div>
-        </div>
+          <span><span id="power"></span></span>
+        </button>
         <div id="lines"></div>
         <div id="takeover">
           <small>CITY TAKEOVER</small><strong id="percent"></strong>
@@ -145,7 +180,7 @@
           </svg>
           <em id="gear"></em><strong id="speed"></strong> <small>KM/H</small>
         </div>
-        <div id="skip">ENTER &nbsp; Skip intro</div>
+        <button id="skip">Skip intro</button>
         <div id="countdown" aria-live="polite"></div>
       </div>
       <dialog id="garage" aria-labelledby="garageTitle">
@@ -194,10 +229,10 @@
           <p><strong>●</strong> You &nbsp; · &nbsp; <u>»</u> Boost strip</p>
           <p><i></i> Howrah Bridge &nbsp; · &nbsp; ▲ Ramps</p>
           <p>
-            Take the left ramp at speed. Steer in the air for a 360. Tap Space near takeoff or landing for
-            Perfect Flow.
+            Steer off a left ramp for a spin. Tap Drift (Space) near takeoff or landing for Perfect Flow.
+            Double-tap Brake (S or ↓) for a 360° flip on any road.
           </p>
-          <p>Earn four skill links, then press Q to fire SKYBURST.</p>
+          <p>Earn four skill links, then tap SKYBURST or press Q. Hold Gas for thrust.</p>
           <button id="closeMap">Back to race</button>
         </section>
       </dialog>

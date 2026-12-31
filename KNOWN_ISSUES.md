@@ -1,3 +1,7 @@
+# Touch controls and fullscreen
+
+Phone and tablet layouts, simultaneous touch input, moving between fullscreen and windowed play, and performance on real devices still need owner testing. The double-brake flip moves the visible car only. Traffic and barriers still collide with its normal driving position.
+
 # Driver-view update · 31 December 2026 IST
 
 **P1 · Owner acceptance pending.** The last revision looked too similar in motion and the vehicle styles felt mismatched. Check the first five seconds of Afternoon, rear silhouettes and glazing at both LODs, contact on grades, storefront clearance, wet reflections, burst release and reduced motion. Offline checks cannot confirm GPU shader compilation, visual balance or frame pacing. Mirrors and trim can extend beyond the unchanged collision boxes. The wet reflection still uses one local plane and fades on the approach to grade changes.

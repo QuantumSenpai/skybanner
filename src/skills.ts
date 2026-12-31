@@ -23,6 +23,7 @@ export class Skills {
   burst = 0
   assist = 0
   spin = 0
+  private flipStart = -Infinity
   message = ''
   until = 0
   private used = new Set<number>()
@@ -34,9 +35,18 @@ export class Skills {
   private combo = 0
   private special = false
   recover() {
+    this.flipStart = -Infinity
     this.jumping = this.assist = this.burst = this.spin = this.trick = this.combo = this.until = 0
     this.lastTap = -1000
     this.pressed = this.special = false
+  }
+  flip(d: Drive) {
+    if (d.finished || d.wreck || d.ticks - this.flipStart < 48) return
+    this.flipStart = d.ticks
+  }
+  flipProgress(tick: number) {
+    const t = (tick - this.flipStart) / 48
+    return t > 0 && t < 1 ? t : 0
   }
   activate() {
     if (this.energy < 100 || this.burst) return false
@@ -56,7 +66,7 @@ export class Skills {
     if (combo > this.combo) {
       this.earn(25)
       if (combo > 1) d.recharge(0.025)
-      if (this.energy === 100) this.say(d, 'SKYBURST READY  /  Q')
+      if (this.energy === 100) this.say(d, 'SKYBURST READY')
     }
     this.combo = combo
   }

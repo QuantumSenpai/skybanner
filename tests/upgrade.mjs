@@ -3,6 +3,7 @@ import R from '@dimforge/rapier3d-compat'
 import { Drive, tune, models } from '../src/drive.ts'
 import { road, leap, strips, jumps } from '../src/circuit.ts'
 import { Launch } from '../src/skills.ts'
+import { Controls } from '../src/controls.ts'
 
 await R.init()
 const d = new Drive()
@@ -51,6 +52,39 @@ for (const edge of [180, 14, 13, 1]) {
 const skip = new Launch()
 skip.skip()
 assert.equal(skip.remaining, 60)
+
+const input = new Controls()
+input.set(1, 'KeyA', 0)
+input.set(2, 'KeyW', 10)
+input.set(3, 'ShiftLeft', 20)
+assert.ok(input.gas && input.nitro && input.turn === -1)
+input.set(2, '', 30)
+assert.ok(input.gas && input.nitro, 'nitro keeps the throttle open')
+input.set(3, 'Space', 40, false)
+assert.ok(input.gas && input.drift && !input.nitro)
+input.set('ArrowUp', 'ArrowUp', 50)
+input.clear(true)
+assert.ok(input.gas && !input.drift && input.turn === -1)
+input.clear()
+assert.ok(!input.gas && !input.turn)
+for (const id of [1, 'KeyS', 'ArrowDown']) {
+  const brake = typeof id === 'number' ? 'KeyS' : id
+  assert.equal(input.set(id, brake, 0), false)
+  assert.equal(input.set(id, brake, 100), false, 'holding brake cannot flip')
+  input.set(id, '', 120)
+  assert.equal(input.set(id, brake, 330), false, 'slow taps brake normally')
+  input.set(id, '', 370)
+  assert.ok(input.set(id, brake, 510) && input.brake)
+  input.clear()
+}
+d.restart()
+d.skills.flip(d)
+for (let i = 0; i < 24; i++) d.step(false, true, 0)
+d.skills.flip(d)
+assert.equal(d.skills.flipProgress(d.ticks), 0.5, 'cannot restart mid-roll')
+assert.equal(d.skills.flipProgress(d.ticks + 24), 0)
+d.recover()
+assert.equal(d.skills.flipProgress(d.ticks), 0)
 
 const strip = strips[0]
 d.restart()

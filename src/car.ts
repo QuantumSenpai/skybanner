@@ -837,6 +837,14 @@ export class Car {
       d.bank,
       'YXZ',
     )
+    // Roll about the cabin while the physics body keeps its normal road contact.
+    const flip = d.skills.flipProgress(d.ticks - 1 + alpha)
+    if (flip && !d.wreck && !d.finished) {
+      this.shadow.visible = false
+      this.root.translateY(0.65 + 5.6 * flip * (1 - flip))
+      this.root.rotateZ(Math.PI * 2 * flip * flip * (3 - 2 * flip))
+      this.root.translateY(-0.65)
+    }
     this.body.position.y = d.heave
     this.body.rotation.set(d.pitch, 0, d.roll)
     const hot = hand || d.braking

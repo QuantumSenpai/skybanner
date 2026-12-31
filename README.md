@@ -9,7 +9,7 @@
   <a href="#under-the-hood"><b>DEVELOPMENT</b></a>
 </p>
 
-**SkyBanner** is a keyboard racing game on a fictional 4.52 km Kolkata street circuit. Six one-way lanes weave past yellow taxis, trams, Bengali shop signs and riverfront cranes before crossing the Howrah Bridge trusses. Slip past a taxi or finish a clean drift to put your own banner on the next stretch of road.
+**SkyBanner** is a touch and keyboard racing game on a fictional 4.52 km Kolkata street circuit. Six one-way lanes weave past yellow taxis, trams, Bengali shop signs and riverfront cranes before crossing the Howrah Bridge trusses. Slip past a taxi or finish a clean drift to put your own banner on the next stretch of road.
 
 The screenshots below show earlier builds. They predate the new vehicle bodies, road materials and chase framing.
 
@@ -17,7 +17,7 @@ The screenshots below show earlier builds. They predate the new vehicle bodies, 
 
 ## Start the engine
 
-Use **Node.js 26**, npm and a desktop browser with WebGL 2.
+Use **Node.js 26**, npm and a browser with WebGL 2.
 
 ```sh
 # From the project root, install only on a fresh checkout.
@@ -60,9 +60,15 @@ Choose a car, paint, plate, weather and graphics quality on the grid. Use Tab to
 
 ## Controls
 
+Phones and tablets start with touch controls and Low graphics. On a touchscreen laptop, touch the screen to bring up the buttons. Use **Touch** in the main or pause menu to override detection. Keyboard controls stay active.
+
+Steer with your left thumb. Hold **Gas** with your right thumb and slide to **Drift** or **Nitro** to keep accelerating. Hold **Brake** to slow down or double-tap it within 320 ms for a 360° barrel roll. The flip is visual and leaves collisions and scoring unchanged. Tap the Skyburst meter when charged or tap the map to see the route.
+
+Use **Fullscreen** in the menu or the corners icon during play. If the browser blocks fullscreen, try adding the game to your home screen. The game fits portrait and landscape.
+
 | Keys | Action |
 | :--- | :--- |
-| <kbd>W</kbd> <kbd>S</kbd> or ↑ ↓ | Accelerate / brake to a stop |
+| <kbd>W</kbd> <kbd>S</kbd> or ↑ ↓ | Accelerate / brake to a stop. Double-tap S or ↓ to flip |
 | <kbd>A</kbd> <kbd>D</kbd> or ← → | Steer |
 | <kbd>Space</kbd> + steering | Drift above 36 km/h. Release to bank it |
 | <kbd>Shift</kbd> | Hold for nitro |
@@ -78,7 +84,7 @@ Escape closes the map or garage, pauses driving, resumes a paused run or returns
 
 Images and plate text remain in the current page and clear on reload. No accounts, analytics, upload service or external runtime assets. The only persistent game data is the fastest valid Time Attack split set for each car and weather in browser local storage. Clearing site data removes it. Different ports have separate records. A blocked store still allows play.
 
-Desktop keyboard and WebGL 2 required. No touch driving, online leaderboard or ghost. Scanning a dense QR from video depends on size and compression. Use the larger results preview. See [known limitations](KNOWN_ISSUES.md).
+WebGL 2 required. Fullscreen depends on browser support. No online leaderboard or ghost. Scanning a dense QR from video depends on size and compression. Use the larger results preview. See [known limitations](KNOWN_ISSUES.md).
 
 ## Submission and judge walkthrough
 

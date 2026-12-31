@@ -1,5 +1,6 @@
 import { progress } from './boot.ts'
 import { Launch } from './skills.ts'
+import { Controls, setupFullscreen } from './controls.ts'
 import { lens, weather, wetRoad, wetness } from './weather.ts'
 import { artwork } from './art.ts'
 import { displays, startLights } from './displays.ts'
@@ -29,7 +30,29 @@ const speed = get('speed'),
   time = get('time'),
   gate = get('gate'),
   countdown = get('countdown')
-const keys = new Set<string>()
+const input = new Controls()
+const coarse = matchMedia('(pointer: coarse), (hover: none) and (any-pointer: coarse)')
+let touch = coarse.matches,
+  manual = false
+function showControls(on: boolean) {
+  if (!on) input.clear()
+  touch = on
+  document.body.classList.toggle('touch', on)
+  get('touch').textContent = 'Touch · ' + (on ? 'On' : 'Off')
+  get('touch').setAttribute('aria-pressed', String(on))
+}
+showControls(touch)
+get('touch').onclick = () => {
+  manual = true
+  showControls(!touch)
+}
+coarse.onchange = () => {
+  if (!manual) showControls(coarse.matches)
+}
+window.addEventListener('pointerdown', (event) => {
+  if (!manual && !touch && event.pointerType === 'touch') showControls(true)
+})
+setupFullscreen()
 const scene = new T.Scene()
 const chase = new Chase()
 const renderer = new T.WebGLRenderer({
@@ -37,7 +60,9 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-renderer.shadowMap.enabled = true
+let high = !touch
+renderer.shadowMap.enabled = high
+if (!high) get('quality').textContent = 'Graphics · Low'
 renderer.shadowMap.type = T.PCFShadowMap
 const map = get('map') as HTMLCanvasElement,
   edges = get('edges')
@@ -78,7 +103,6 @@ function setLight(value: number) {
   get('light').textContent = weather[light]
   dirty = true
 }
-let high = true
 get('quality').onclick = () => {
   high = !high
   get('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Low')
@@ -90,7 +114,7 @@ renderer.toneMappingExposure = 1.02
 let dirty = true
 function resize() {
   dirty = true
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, (high ? 1920 : 1152) / innerWidth))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, (high ? 1920 : 1152) / Math.max(innerWidth, innerHeight)))
   renderer.setSize(innerWidth, innerHeight, false)
   chase.camera.aspect = innerWidth / innerHeight
 }
@@ -201,7 +225,7 @@ let mode = 'start',
   last = performance.now()
 const goals = {
   race: 'Drift 15 m or skim past traffic to claim the city.\nChain within 5 s for SkyDrones at ×2 and ×4.',
-  cruise: 'Explore Kolkata at your pace. No clock or rivals.\nEsc for restart or main menu.',
+  cruise: 'Explore Kolkata at your pace. No clock or rivals.\nPause to restart or return to the main menu.',
   attack:
     'Solo lap · Beat your splits across eight gates.\nRecovery invalidates the lap. Best per car and weather.',
   takeover:
@@ -219,7 +243,7 @@ function selectEvent() {
 function screen(next: string) {
   document.body.dataset.mode = mode = next
   dirty = true
-  keys.clear()
+  input.clear()
   drive.stuck = 0
   conditions.disabled = run.name === 'monsoon' || (run.name === 'attack' && next !== 'start')
   conditions.title = conditions.disabled ? 'Conditions locked for this event' : 'Change conditions'
@@ -367,26 +391,41 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (mode !== 'playing') return
-  if (e.code === 'KeyC' || e.code === 'KeyV') {
-    if (e.code === 'KeyC') {
+  if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return
+  if (['KeyC', 'KeyV', 'Enter', 'KeyQ', 'KeyR'].includes(e.code)) command(e.code)
+  else if (input.set(e.code, e.code, e.timeStamp)) flip()
+})
+function command(code: string) {
+  if (mode !== 'playing') return
+  if (code === 'KeyC' || code === 'KeyV') {
+    if (code === 'KeyC') {
       chase.mode = (chase.mode + 1) % 3
       chase.cinema = false
     } else chase.cinema = !chase.cinema
     document.body.classList.toggle('cinema', chase.cinema)
   }
-  if (e.code === 'Enter' && launch.remaining > 60) {
+  if (code === 'Enter' && launch.remaining > 60) {
     launch.skip()
     if (sound && sfx) audio?.skipIntro()
   }
-  if (e.code === 'KeyQ' && !launch.remaining && !drive.wreck) {
+  if (code === 'KeyQ' && !launch.remaining && !drive.wreck) {
     if (drive.skills.burst) drive.skills.burst = 0
-    else if (!drive.movingBackward && !held('S', 'Down') && drive.skills.activate() && sound && sfx)
+    else if (!drive.movingBackward && !input.brake && drive.skills.activate() && sound && sfx)
       audio?.burst()
   }
-  if (e.code === 'KeyR' && !launch.remaining) drive.recover()
-  keys.add(e.code)
-})
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+  if (code === 'KeyR' && !launch.remaining) drive.recover()
+}
+function flip() {
+  if (mode === 'playing' && !launch.remaining) drive.skills.flip(drive)
+}
+input.bind(get('pad'), flip)
+get('pause').onclick = () => screen('paused')
+get('camera').onclick = () => command('KeyC')
+get('recover').onclick = () => command('KeyR')
+get('skip').onclick = () => command('Enter')
+get('results').onclick = () => screen('finished')
+ability.onclick = () => command('KeyQ')
+window.addEventListener('keyup', (e) => input.set(e.code, '', e.timeStamp))
 document.addEventListener('visibilitychange', () => {
   last = performance.now()
   if (document.hidden) pauseOnBlur()
@@ -403,16 +442,13 @@ drive.onRecover = () => {
   run.recover()
   nearUntil = impactFlash = 0
   effects.reset()
-  keys.delete('Space')
-  keys.delete('ShiftLeft')
-  keys.delete('ShiftRight')
+  input.clear(true)
   for (const car of field) {
     car.near = false
     car.previousGap = Infinity
   }
   snap = true
 }
-const held = (key: string, arrow: string) => keys.has('Key' + key) || keys.has('Arrow' + arrow)
 function updateHUD() {
   const { chain } = run
   if (!chase.cinema) minimap(map, drive, traffic, rivals)
@@ -437,7 +473,7 @@ function updateHUD() {
   const boost = drive.stages
   nitro.dataset.stage = String(boost.stage)
   stage.textContent = boost.primed
-    ? 'TAP SHIFT'
+    ? (touch ? 'TAP NITRO' : 'TAP SHIFT')
     : boost.pulse
       ? 'II · RELEASE'
       : boost.perfect
@@ -472,14 +508,14 @@ function updateHUD() {
   bar.style.transform = 'scaleX(' + power / 100 + ')'
   ability.classList.toggle('full', power === 100 || !!drive.skills.burst)
   ability.querySelector('b')!.textContent = drive.skills.burst
-    ? 'Q · CANCEL'
+    ? (touch ? 'CANCEL' : 'Q · CANCEL')
     : power === 100
       ? 'READY'
       : Math.round(power) + '%'
   get('skip').hidden = launch.remaining <= 60
   const ready = launch.remaining
   document.body.classList.toggle('intro', ready > 107)
-  if (ready > 0 && ready < 61) drift.textContent = ready <= 13 ? 'PULSE  /  W' : 'ACCELERATE ON PULSE'
+  if (ready > 0 && ready < 61) drift.textContent = ready <= 13 ? (touch ? 'GAS!' : 'PULSE  /  W') : 'ACCELERATE ON PULSE'
   countdown.textContent =
     ready > 107
       ? ''
@@ -512,20 +548,14 @@ function frame(now: number) {
     acc -= dt
     if (mode !== 'playing') continue
     if (launch.remaining) {
-      launch.step(held('W', 'Up'))
+      launch.step(input.gas)
       if (launch.perfect) drive.skills.assist = 35
       if (sound && sfx) audio?.count(launch.remaining)
       continue
     }
     if (run.ambient) traffic.before(drive)
     if (run.racing) rivals.before(drive, run.name === 'monsoon' ? drive.surfaceGrip : 1)
-    drive.step(
-      held('W', 'Up'),
-      held('S', 'Down'),
-      +held('D', 'Right') - +held('A', 'Left'),
-      keys.has('Space'),
-      keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    )
+    drive.step(input.gas, input.brake, input.turn, input.drift, input.nitro)
     if (run.ambient) traffic.after(drive, chase.camera)
     if (run.racing) rivals.after(drive)
     if (drive.shock) car.markImpact(drive)
@@ -558,7 +588,7 @@ function frame(now: number) {
   const alpha = mode === 'playing' || mode === 'paused' ? acc / dt : 1
   if (mode === 'start' && !shop?.dialog.open && !reducedMotion.matches) lobbyTime += elapsed
   const wet = wetRoad(light)
-  car.update(drive, alpha, keys.has('Space') || held('S', 'Down'), wet, chase.surge)
+  car.update(drive, alpha, input.drift || input.brake, wet, chase.surge)
   if (shop?.dialog.open) {
     shop.update(elapsed)
     car.reflect(renderer, shop.stage, frames++, high, false)

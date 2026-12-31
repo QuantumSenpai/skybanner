@@ -724,6 +724,17 @@ footer {
 #lens {
   pointer-events: none;
 }
+#ability, #skip, #finishShot button {
+  transform: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  text-shadow: inherit;
+}
+#ability span {
+  display: block;
+}
 #ability {
   position: absolute;
   bottom: 12.5%;
@@ -743,7 +754,7 @@ footer {
   float: right;
   color: white;
 }
-#ability > div {
+#ability > span {
   height: 6px;
   transform: skew(-20deg);
   background: #04111ebb;
@@ -819,10 +830,12 @@ body:not(.dial) .analog {
 }
 #skip {
   position: absolute;
-  bottom: 18%;
-  width: 100%;
-  text-align: center;
-  font-size: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 1em;
+  color: white;
+  background: #061527c9;
 }
 #countdown {
   inset: 15% 0 auto;
@@ -1059,7 +1072,7 @@ aside button:is(:hover, :focus-visible) {
 .speed svg #rpm {
   stroke-width: 7;
 }
-#ability > div,
+#ability > span,
 #nitro > div {
   mask-image: repeating-linear-gradient(90deg, black 0 5.5%, transparent 5.5% 6.25%);
   height: 10px;
@@ -1093,7 +1106,8 @@ aside button:is(:hover, :focus-visible) {
   font-size: 6vw;
   text-shadow: 0 4px 18px #031324aa;
 }
-#finishShot span {
+#finishShot button {
+  min-height: 44px;
   font: 600 13px Barlow;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1456,5 +1470,340 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   }
   .events {
     gap: 0.32em;
+  }
+}
+
+/* Race controls */
+:root {
+  --left: max(12px, env(safe-area-inset-left));
+  --right: max(12px, env(safe-area-inset-right));
+  --top: max(10px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --pedal: clamp(50px, min(17vw, 17vh), 90px);
+  --gap: clamp(6px, 1.8vmin, 12px);
+  --pair: calc(2 * var(--pedal) + var(--gap));
+  --map-size: clamp(60px, 16vmin, 120px);
+}
+[data-mode='playing'] main {
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#tools, #pad, body:not(.touch) :is(#camera, #recover, #tip),
+.touch :is(footer, #ability kbd), :is(#tools button, #pad button, #ability, #skip)::after {
+  display: none;
+}
+[data-mode='playing']:is(.touch, :not(.cinema)) #tools {
+  display: flex;
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+  z-index: 2;
+}
+#tools button, #pad button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: none;
+  padding: 0;
+  margin: 0;
+  color: white;
+  background: #09172bc9;
+  border: 1px solid #e1f4ff66;
+  border-radius: 10px;
+}
+#tools button:active, #tools button:hover {
+  background: #294663;
+}
+:fullscreen #tools [data-fullscreen] {
+  color: var(--gold);
+}
+#tools svg, #pad svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  width: 22px;
+  pointer-events: none;
+}
+#viewStatus:not(:empty) {
+  position: absolute;
+  top: calc(var(--top) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 420px);
+  padding: 12px;
+  background: #09172b;
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.touch[data-mode='playing']:not(.intro) #pad {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  position: absolute;
+  inset: auto var(--right) var(--bottom) var(--left);
+  z-index: 2;
+  pointer-events: none;
+}
+#pad > div {
+  display: grid;
+  grid-template-columns: repeat(2, var(--pedal));
+  gap: var(--gap);
+  pointer-events: auto;
+}
+#pad button {
+  width: var(--pedal);
+  height: var(--pedal);
+  font-size: clamp(16px, 4.6vmin, 25px);
+  box-shadow: inset 0 -4px #03081755;
+  border-radius: 22%;
+  transition: none;
+}
+#pad svg {
+  stroke-width: 4;
+  width: 52%;
+}
+#pad [data-key='KeyW'] {
+  background: var(--gold);
+  color: #081421;
+}
+#pad [data-key='KeyS'] {
+  background: #9b242dec;
+  border-color: #ff9987;
+}
+#pad [data-key='ShiftLeft'] {
+  color: #7aefff;
+  border-color: currentColor;
+}
+#pad button.held {
+  background: white;
+  color: #061426;
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.touch #ability {
+  left: var(--left);
+  bottom: calc(var(--bottom) + var(--pedal) + var(--gap));
+  width: var(--pair);
+  padding: 7px;
+  min-height: 46px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  background: #09172bc9;
+}
+.touch #ability.full {
+  background: #432906de;
+}
+.touch #nitro {
+  bottom: calc(var(--bottom) + var(--pair) + var(--gap));
+  left: auto;
+  right: var(--right);
+  width: var(--pair);
+}
+.touch :is(#ability, #nitro) small {
+  letter-spacing: 0;
+  font-size: clamp(10px, 2.6vmin, 14px);
+}
+.touch .speed {
+  width: clamp(62px, min(19vw, 23vh), 132px);
+  font-size: clamp(24px, min(7vw, 9vh), 50px);
+  bottom: calc(var(--bottom) + 8px);
+  right: 50%;
+  transform: translateX(50%);
+}
+.touch .speed small {
+  font-size: 9px;
+  bottom: -14%;
+}
+.touch .speed em {
+  top: 15%;
+  font-size: 0.37em;
+  width: 20%;
+  left: 40%;
+}
+.touch #map {
+  top: var(--top);
+  left: var(--left);
+  width: var(--map-size);
+}
+.touch :is(.clock, .progress) {
+  top: var(--top);
+  font-size: clamp(17px, 3vmin, 24px);
+}
+.touch .clock {
+  left: calc(var(--left) + var(--map-size) + 10px);
+}
+.touch #position:not(:empty) + span {
+  display: none;
+}
+.touch :is(.progress, #takeover, #chain) {
+  right: var(--right);
+}
+.touch :is(#takeover, #chain) {
+  top: calc(var(--top) + 84px);
+  bottom: auto;
+  font-size: 18px;
+  width: 144px;
+}
+.touch #chain {
+  top: calc(var(--top) + 124px);
+}
+.touch #drift {
+  top: calc(var(--top) + 55px);
+  bottom: auto;
+  font-size: clamp(15px, 2.7vmin, 22px);
+}
+.touch #countdown {
+  font-size: clamp(50px, 11vmin, 90px);
+}
+.touch:not(.intro) #skip {
+  bottom: 32%;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .touch[data-mode='playing'] #tools {
+    left: auto;
+    right: var(--right);
+    transform: none;
+  }
+  .touch .clock {
+    left: var(--left);
+    top: calc(var(--top) + var(--map-size) + 8px);
+  }
+  .touch .progress {
+    top: calc(var(--top) + 52px);
+  }
+  .touch #takeover {
+    top: calc(var(--top) + 126px);
+  }
+  .touch #chain {
+    top: calc(var(--top) + 166px);
+  }
+  .touch #drift {
+    top: calc(var(--top) + 198px);
+  }
+  .touch #countdown {
+    top: max(38%, calc(var(--top) + 224px));
+  }
+}
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-width: 640px) {
+  .touch .clock {
+    left: var(--left);
+    top: calc(var(--top) + var(--map-size) + 8px);
+  }
+  .touch #takeover {
+    top: calc(var(--top) + 74px);
+  }
+  .touch #chain {
+    top: calc(var(--top) + 109px);
+  }
+  .touch #drift {
+    top: calc(var(--top) + 52px);
+  }
+  .touch #countdown {
+    top: 29%;
+  }
+  .touch .speed {
+    width: 62px;
+    font-size: 24px;
+  }
+  #atlas[open] {
+    display: flex;
+    align-items: start;
+    height: 94dvh;
+    font-size: 12px;
+  }
+  #atlas canvas {
+    width: 45%;
+    height: 100%;
+  }
+  #atlas section {
+    max-width: 50%;
+  }
+}
+#tip {
+  font-size: 14px;
+  text-shadow: 0 1px 4px #000;
+}
+.touch :is(aside button, #event, .choices button, .launchRow button) {
+  min-height: 44px;
+}
+.touch aside {
+  top: var(--top);
+  right: var(--right);
+  max-width: calc(100% - var(--left) - var(--right));
+  transform: none;
+  flex-wrap: wrap;
+}
+.touch #garage section {
+  max-height: calc(100% - var(--top) - var(--bottom));
+  overflow-y: auto;
+  justify-content: safe center;
+  margin-block: auto;
+}
+@media (max-width: 1024px), (max-height: 650px) {
+  body:not([data-mode='playing'], [data-mode='finishCam']) main {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--top) max(5vw, var(--right)) var(--bottom) max(5vw, var(--left));
+  }
+  #menu, #recap, aside, footer {
+    position: relative;
+    inset: auto;
+    transform: none;
+    flex: none;
+    max-width: 100%;
+  }
+  #menu {
+    margin-top: auto;
+    width: min(100%, 510px);
+  }
+  #recap {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  #recap #resultQR {
+    margin: 0;
+    width: min(30vw, 25vh);
+  }
+  body aside, body.touch aside {
+    inset: auto;
+    margin-bottom: auto;
+    flex-wrap: wrap;
+    justify-content: start;
+    max-width: 100%;
+  }
+  aside button {
+    font-size: 12px;
+    padding: 0.5em 0.7em;
+  }
+  #tip {
+    margin-bottom: 0;
+  }
+  .choices, .launchRow, .events {
+    flex-wrap: wrap;
+  }
+  .launchRow {
+    gap: 14px;
+  }
+  #action, #restart, #openGarage {
+    font-size: 18px;
+    padding-inline: 0.7em;
+    margin-top: 0;
+  }
+  #tag {
+    font-size: clamp(10px, 2.6vw, 16px);
+  }
+  #garage section {
+    left: max(5%, var(--left));
+    bottom: var(--bottom);
   }
 }

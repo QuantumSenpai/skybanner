@@ -1,0 +1,8 @@
+{
+  "name": "SkyBanner",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#10161d",
+  "theme_color": "#10161d",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
