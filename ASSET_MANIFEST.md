@@ -11,18 +11,20 @@ All eleven assets are original, unbranded SkyBanner models by the project under 
 | Sedan | `traffic/sedan.glb` | 11,044 | 1,180 | 74,384 | 7 / 4 |
 | Hatchback | `traffic/compact.glb` | 11,052 | 1,180 | 74,848 | 7 / 4 |
 | SUV | `traffic/suv.glb` | 11,116 | 1,244 | 75,444 | 7 / 4 |
-| Kolkata yellow taxi | `traffic/taxi.glb` | 12,592 | 1,720 | 88,824 | 7 / 4 |
-| City bus | `traffic/bus.glb` | 11,812 | 1,444 | 85,504 | 7 / 4 |
+| Kolkata yellow taxi | `traffic/taxi.glb` | 15,376 | 2,736 | 97,928 | 7 / 4 |
+| City bus | `traffic/bus.glb` | 13,916 | 2,228 | 100,880 | 7 / 4 |
 | Truck | `traffic/truck.glb` | 10,284 | 1,564 | 77,320 | 7 / 4 |
-| Auto-rickshaw | `traffic/auto.glb` | 8,220 | 1,264 | 65,736 | 7 / 4 |
+| Auto-rickshaw | `traffic/auto.glb` | 9,952 | 1,492 | 71,040 | 7 / 4 |
 | Tram car | `traffic/tram.glb` | 16,804 | 2,784 | 102,060 | 7 / 4 |
-| Comet | `rivals/comet.glb` | 12,516 | 1,288 | 83,128 | 7 / 4 |
-| Pulse | `rivals/pulse.glb` | 12,452 | 1,264 | 82,868 | 7 / 4 |
-| Iris | `rivals/iris.glb` | 12,976 | 1,788 | 88,884 | 7 / 4 |
+| Comet | `rivals/comet.glb` | 17,696 | 2,296 | 107,540 | 7 / 4 |
+| Pulse | `rivals/pulse.glb` | 17,284 | 2,220 | 101,820 | 7 / 4 |
+| Iris | `rivals/iris.glb` | 18,804 | 2,764 | 113,264 | 7 / 4 |
 
-Totals include every wheel per model. Draws are counted from the runtime hierarchy for a fully visible single colour pass, including one instanced wheel draw and one shared-map contact shadow. Near uses five shell primitives and far uses two. Scene shadow and reflection passes are extra. The two tram cars reuse one file. Cold GLB bodies total 899,000 bytes in the preview.
+Totals include every wheel per model. Draws are counted from the runtime hierarchy for a fully visible single colour pass, including one instanced wheel draw and one shared-map contact shadow. Near uses five shell primitives and far uses two. Scene shadow and reflection passes are extra. The two tram cars reuse one file. The eleven files occupy 996,528 bytes in production (+97,528 from 100630e).
 
 The source GLBs passed glTF Validator with zero errors. Reordering, 14-bit positions, 8-bit normals, vertex colours and required EXT_meshopt_compression plus KHR_mesh_quantization reduce transfer. The final files were decoded with both glTF Transform and the game's Three.js decoder. tests/stage2.mjs checks budgets, wheel hierarchy, contact height, brake materials and decreasing LOD counts. Clear coat uses KHR_materials_clearcoat. No new image textures need KTX2. Existing surface textures are unchanged. The final sound inventory is below.
+
+The driver-view revision rebuilds Comet, Pulse, Iris, taxi, auto and bus from the original local fleet generator and wheel library. It also changes procedural player details, street textures and road shading. No imported reference assets or new licences. The other five GLBs are byte-identical to 100630e.
 
 ## READY TO USE · current release inventory
 

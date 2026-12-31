@@ -11,16 +11,51 @@ await R.init()
 const d = new Drive()
 const chase = new Chase()
 chase.camera.aspect = 16 / 9
-for (const [speed, boost, expected] of [
-  [0, 0, 65],
-  [67, 0, 85],
-  [67, 1, 95],
+for (const [speed, expected] of [
+  [0, 62],
+  [33.5, 67.5],
+  [67, 73],
 ]) {
   d.speed = speed
-  d.boost = boost
   chase.update(d, 1, dt, false, true)
   assert.ok(Math.abs(chase.camera.fov - expected) < 0.01)
 }
+
+function sample(gas, brake = false, shift = false, reduced = false) {
+  d.step(gas, brake, 0, false, shift)
+  chase.step(d, reduced)
+  chase.update(d, 1, dt, false, false)
+}
+d.restart()
+d.skills.assist = 35
+sample(true)
+assert.equal(d.thrust, 'assist')
+assert.ok(!chase.surge && !chase.kick && !chase.burstTicks)
+d.skills.energy = 100
+assert.ok(d.skills.activate())
+sample(false)
+assert.ok(!chase.surge && !chase.burstTicks)
+sample(true)
+assert.ok(chase.surge > 0.6 && chase.kick > 0)
+for (let i = 1; i < 6; i++) sample(true)
+const peak = chase.camera.fov
+for (let i = 0; i < 30; i++) sample(true)
+assert.ok(peak > chase.camera.fov + 3)
+sample(false, true)
+assert.ok(!chase.surge && !chase.burstTicks && d.thrust === 'none')
+d.restart()
+chase.reset()
+chase.update(d, 1, dt, false, true)
+assert.ok(!chase.kick && !chase.pull && !chase.compression && !chase.thrustFov)
+assert.ok(Math.abs(chase.camera.fov - 62) < 0.01)
+for (let i = 0; i < 9; i++) sample(true, false, true)
+assert.ok(chase.thrustFov > 3.14 && !chase.surge)
+d.skills.energy = 100
+d.skills.activate()
+sample(true, false, false, true)
+assert.ok(chase.surge && !chase.kick && !chase.roll)
+chase.reset()
+chase.reduced = false
 
 d.restart()
 const shift = () => d.step(true, false, 0, false, true)
@@ -45,7 +80,11 @@ assert.ok(!d.stages.primed)
 for (const ticks of [32, 36]) {
   d.restart()
   for (let i = 0; i < 216; i++) d.step(true, false, 0)
-  for (let i = 0; i < ticks; i++) d.step(true, false, 1, true)
+  chase.reset()
+  for (let i = 0; i < ticks; i++) {
+    d.step(true, false, 1, true)
+    chase.step(d, false)
+  }
   chase.update(d, 1, dt, false, true)
   assert.ok(Math.abs(chase.roll) > 0.01)
   d.step(true, false, 0)

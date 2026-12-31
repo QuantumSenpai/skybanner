@@ -1,4 +1,4 @@
-import { wetRoad, lightning, pavement } from './weather.ts'
+import { wetness, lightning, pavement } from './weather.ts'
 import * as T from 'three'
 import { read, VK_FORMAT_BC1_RGB_SRGB_BLOCK } from 'three/addons/libs/ktx-parse.module.js'
 import { frontage, metro, harbour } from './kolkata.ts'
@@ -114,7 +114,13 @@ function facade(style: number) {
         ctx.fillStyle = ['#324858', '#637e8a', '#253947', '#90a7ab'][~~(rand() * 4)]
         ctx.fillRect(i * 32 + 1, j * 32 + 5, w, 21)
         ctx.fillStyle = '#17243388'
-        ctx.fillRect(i * 32 + 1, j * 32 + 5, w, 4)
+        ctx.fillRect(i * 32 + 1, j * 32 + 5, w, 5)
+        ctx.fillRect(i * 32 + 1, j * 32 + 10, 3, 16)
+        if (style % 2) ctx.fillRect(i * 32 + w / 2, j * 32 + 6, 2, 20)
+        if ((i + j * 5 + style) % 7 === 0) {
+          ctx.fillStyle = '#edd4ab99'
+          ctx.fillRect(i * 32 + 4, j * 32 + 7, w - 3, 11)
+        }
         ctx.fillStyle = '#ffffff77'
         ctx.fillRect(i * 32, j * 32 + 26, w + 1, 2)
       }
@@ -198,11 +204,11 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
   scene.environmentIntensity = 1.34
   scene.fog = new T.FogExp2(0xd4dedf, 0.0041)
   const sun = new T.DirectionalLight(0xffe3b5, 3.15)
-  const ambient = new T.HemisphereLight(0xcfe4ff, 0xf7c19b, 1.04)
+  const ambient = new T.HemisphereLight(0xc2dfff, 0xb8a899, 1.04)
   scene.add(sun, sun.target, ambient)
   const street = lambert(0x222938)
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 3, far: 185 })
+  Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 3, far: 185 })
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.00023
   sun.shadow.normalBias = 0.028
@@ -222,7 +228,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
     roughnessMap: asset('asphalt_track_rough', false),
     aoMap: asset('asphalt_track_ao', false),
   })
-  const reflect = pavement(asphalt)
+  const { reflect, surface: setSurface } = pavement(asphalt)
   const grass = lambert(0x93ab77)
   async function loadGrass() {
     if (renderer.extensions.has('WEBGL_compressed_texture_s3tc_srgb')) {
@@ -230,7 +236,9 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         // This local KTX2 contains native BC1 blocks. Skip the Basis and Zstd decoders.
         const response = await fetch('/surfaces/leafy_grass_diff.ktx2')
         if (!response.ok) throw Error(response.statusText)
-        const { vkFormat, levels, pixelWidth, pixelHeight } = read(new Uint8Array(await response.arrayBuffer()))
+        const { vkFormat, levels, pixelWidth, pixelHeight } = read(
+          new Uint8Array(await response.arrayBuffer()),
+        )
         if (vkFormat !== VK_FORMAT_BC1_RGB_SRGB_BLOCK) throw Error('Expected BC1 sRGB')
         const mipmaps = levels.map(({ levelData }, i) => ({
           data: levelData,
@@ -318,27 +326,6 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
   const fallen = lambert(0xae7336)
   const detail: T.InstancedMesh[] = []
   const flowering: T.Vector3[] = []
-  const stain = new T.MeshBasicMaterial({
-    map: texture(256, 256, (ctx) => {
-      for (let i = 0; i < 256; i++) {
-        const wear = Math.pow(Math.sin((i / 256) * Math.PI * 8), 8) * 0.1
-        ctx.fillStyle = 'rgba(25,20,18,' + wear + ')'
-        ctx.fillRect(i, 0, 1, 256)
-        if (i % 63 === 0) {
-          ctx.strokeStyle = '#191d2440'
-          ctx.lineWidth = 0.58
-          ctx.beginPath()
-          ctx.moveTo(i, 0)
-          for (let k = 0; k < 18; k++) ctx.lineTo(i + k + Math.sin(k * 132 + i) * 3, 11 * k)
-          ctx.stroke()
-        }
-      }
-    }),
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-  })
   const dust = lambert(0xb8a58e, grain)
   const facades = [0, 1, 2, 3, 4].map((i) => lambert(0xffffff, facade(i)))
   for (const m of facades)
@@ -412,15 +399,15 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
   })
   const iron = new T.MeshStandardMaterial({
       map: industrial,
-      color: 0x788c9c,
+      color: 0x6b8195,
       metalness: 0.54,
       roughness: 0.42,
     }),
     girders = new T.MeshStandardMaterial({
       map: industrial,
-      color: 0xcacac1,
-      metalness: 0.48,
-      roughness: 0.4,
+      color: 0xd9dad1,
+      metalness: 0.54,
+      roughness: 0.31,
     })
   const cables = lambert(0x3d4953)
   const amber = new T.MeshBasicMaterial({ color: 0xffad28 }),
@@ -444,6 +431,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
     const h = top(i),
       k = top(i + 8)
     for (const y of [1, -1.1, 10.4]) beam(iron, point(i, y), point(i + 8, y), 0.57, 0.78)
+    beam(girders, point(i, 10.82), point(i + 8, 10.82), 0.83, 0.09)
     beam(girders, point(i, h), point(i + 8, k), 0.84, 1.1)
     beam(iron, point(i, 1), point(i, h), tower ? 2 : 0.44, tower ? 3 : 0.49)
     beam(girders, point(i, 1), point(i + 4, 10.4), 0.35)
@@ -602,8 +590,9 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         const v = r.at((span ? -r.half : u) + a, h),
           w = r.at((span ? r.half : u) + b, k)
         verts.push(v.x, v.y, v.z, w.x, w.y, w.z)
-        const tile = j / (mat === asphalt ? 3 : 5)
-        uv.push(0, tile, repeats, tile)
+        const tile = mat === asphalt ? (j * 754) / count : j / 5
+        const margin = mat === asphalt ? (repeats * shoulder) / (2 * r.half) : 0
+        uv.push(-margin, tile, repeats + margin, tile)
         const l = 2 * (j - start)
         if (j < end) idx.push(l, l + 1, l + 2, l + 2, l + 1, l + 3)
       }
@@ -616,8 +605,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       m.receiveShadow = true
       group.add(m)
     }
-    band(asphalt, -shoulder, shoulder, 0, 0, 0, 6, true)
-    band(stain, 0, 0, 0.006, 0.006, 0, 1, true)
+    band(asphalt, -shoulder, shoulder, 0, 0, 0, laneCount, true)
     if (start < 1000 || start >= 1400)
       for (const side of [-1, 1]) band(dust, side * 1.47, side * shoulder, 0.012, 0.018, side)
     for (const s of [-1, 1]) {
@@ -879,7 +867,8 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         }
         if (district && i % 10 === 5) {
           const side = s * (station ? 29 : tram || metro ? 28 : half + 10)
-          const height = station ? 18 : 10 + (i % 4)
+          const bay = Math.floor(i / 10) + s * 2
+          const height = station ? 18 : 11 + ((bay * 7 + 25) % 5) * 0.92
           const facadeYaw = yaw - (s * Math.PI) / 2
           const style = station ? 4 : (Math.floor(i / 10) + (s > 0 ? 2 : 0)) % 4
           place(station ? brick : cream, at(side + s * 5.3, height / 2 - 1), 10.4, height + 2, 20.4, yaw)
@@ -900,20 +889,29 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
               place(cream, at(side + s * 4, 28), 0.55, 4, 0.55, yaw)
             }
           } else {
-            place(
-              style % 2 ? red : railBlue,
-              at(side - s * 0.86, 2.91),
-              2.4,
-              0.19,
-              19.78,
-              yaw,
-              cube,
-              s * 0.24,
-            )
-            place(iron, at(side - s * 0.52, height * 0.66), 1.33, 0.18, 19.9, yaw)
-            place(iron, at(side - s * 1.07, height * 0.66 + 0.74), 0.098, 0.09, 19.9, yaw)
+            const balcony = height * 0.66 - 0.15
+            const sill = height * 0.216 - 0.39
+            const fabric = style % 2 ? red : railBlue
+            for (const z of [-7.5, -2.5, 2.5, 7.5]) {
+              const depth = 1.72 + 0.66 * Math.sin(bay + z) ** 2
+              const canopy = at(side - s * depth * 0.46, sill).addScaledVector(road[i].f, z)
+              place(fabric, canopy, depth, 0.14, 4.88, yaw, cube, s * 0.19)
+              place(
+                cream,
+                at(side - s * 0.13, sill / 2).addScaledVector(road[i].f, z - 2.44),
+                0.44,
+                sill,
+                0.31,
+                yaw,
+              )
+            }
+            if (bay % 3 !== 0) {
+              place(cream, at(side + s * 4.2, height + 1.18), 4.8, 2, 6 + style, yaw)
+            }
+            place(iron, at(side - s * 0.52, balcony), 1.33, 0.22, 19.9, yaw)
+            place(iron, at(side - s * 1.07, balcony + 0.74), 0.098, 0.09, 19.9, yaw)
             for (let j = -9; j <= 9; j++) {
-              const q = at(side - s * 1.07, height * 0.66 + 0.36).addScaledVector(road[i].f, j)
+              const q = at(side - s * 1.07, balcony + 0.36).addScaledVector(road[i].f, j)
               place(iron, q, 0.06, 0.79, 0.06, yaw)
             }
             const x = side - s * 2.25
@@ -977,7 +975,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
                 barkGeometry,
                 -Math.atan2(d, axis.y),
               )
-              const scale = height * (0.43 + rand() * 0.33)
+              const scale = height * (0.48 + rand() * 0.29)
               if (banyan && j % 2 === 0)
                 for (let f = 0; f < 4; f++) {
                   const q = center.clone()
@@ -991,7 +989,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
                   leaves[tone],
                   center,
                   scale,
-                  scale * 0.78,
+                  scale * (banyan ? 0.63 : 0.76 + 0.17 * Math.sin(i + j)),
                   1,
                   a + k * 1.05,
                   leaf,
@@ -1161,6 +1159,15 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       obj.updateMatrix()
       lampPools.setMatrixAt(lamps++, obj.matrix)
     }
+  lampPools.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `#include <fog_fragment>
+      #ifdef USE_FOG
+        gl_FragColor.a *= 1.-fogFactor;
+      #endif`,
+    )
+  }
   scene.add(lampPools)
   const skies: T.Texture[] = [sky]
   let preset = -1
@@ -1179,7 +1186,8 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
     reflect,
     update(p: T.Vector3, time: number, high: boolean, light: number, lobby: boolean, index: number) {
       const night = light === 2,
-        wet = wetRoad(light),
+        rainfall = wetness(light),
+        wet = rainfall > 0,
         storm = light === 4,
         dust = light === 5
       if (preset !== light) {
@@ -1192,16 +1200,18 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
             rain.setMatrixAt(j, obj.matrix)
           }
         skies[light] ??= skyMap(light)
+        scene.backgroundRotation.y = scene.environmentRotation.y = light < 2 ? -Math.PI / 6 : 0
         scene.backgroundIntensity = [0.86, 0.95, 0.48, 0.77, 1, 1][light]
-        scene.fog = new T.FogExp2(
-          [0xb9c4ca, 0xffb796, 0x28395e, 0x94abb7, 0x425872, 0xd09966][light],
-          storm ? 0.009 : dust ? 0.008 : wet ? 0.006 : 0.00365,
-        )
-        sun.color.setHex([0xffdeb0, 0xff9965, 0x8ab2ff, 0xd1ecff, 0xadcaff, 0xffb66a][light])
-        ambient.intensity = [1.05, 0.86, 0.44, 0.96, 0.53, 1.13][light]
+        const haze = scene.fog as T.FogExp2
+        haze.color.setHex([0xbacddd, 0xe7aa90, 0x28395e, 0x94abb7, 0x425872, 0xd09966][light])
+        haze.density = [0.00455, 0.0042, 0.004, 0.006, 0.009, 0.008][light]
+        sun.color.setHex([0xffe0ba, 0xff9b66, 0x8ab2ff, 0xd1ecff, 0xadcaff, 0xffb66a][light])
+        ambient.color.setHex([0xc2dfff, 0x9fbfff, 0x99b9ff, 0xcfdeef, 0xabcaff, 0xffddb7][light])
+        ambient.intensity = [0.86, 0.82, 0.44, 0.96, 0.53, 1.13][light]
+        water.material.color.setHex([0xd4e2ea, 0xffccaa, 0x566684, 0xa2b6ca, 0x52677a, 0xefca98][light])
         street.emissive.setHex(light ? 0xffdaa1 : 0)
         lampPools.visible = !!light
-        lampPools.material.opacity = night ? 0.44 : wet ? 0.26 : 0.13
+        lampPools.material.opacity = night ? 0.44 : wet ? 0.34 * rainfall : 0.13
         for (const m of [...shops, ...facades]) {
           m.emissive.setHex(night ? 0xffb65a : 0)
           m.emissiveIntensity = 0.69
@@ -1210,14 +1220,14 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       // Keep the previous environment until the selected JPEG has decoded.
       if (skies[light].image && scene.background !== skies[light])
         scene.background = scene.environment = skies[light]
-      asphalt.roughness = wet || lobby ? 0.29 : night ? 0.66 : 1
-      asphalt.metalness = wet || lobby ? 0.26 : 0.02
+      setSurface(lobby ? 1 : rainfall, time)
+      asphalt.roughness = night ? 0.69 : 1
       gust.value = storm || dust ? 3.5 : wet ? 1.8 : 1
 
       const flash = storm && lightning(time)
       bolt.visible = flash
       if (flash) bolt.position.copy(road[wrap(index + 54)].p)
-      sun.intensity = flash ? 4.8 : [3.74, 2.55, 0.62, 1.24, 0.6, 1.74][light]
+      sun.intensity = flash ? 4.8 : [3.86, 2.83, 0.62, 1.24, 0.6, 1.74][light]
       rain.visible = wet || dust
       if (wet || dust) {
         rain.material.color.setHex(dust ? 0xdaa467 : 0xcbdff9)
@@ -1248,8 +1258,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       ripples.offset.y = time * (storm ? 0.067 : 0.022)
       ripples.offset.x = time * 0.016
       water.material.bumpScale = storm ? 0.93 : wet ? 0.54 : 0.32
-      water.material.color.setHex(storm ? 0x52677a : night ? 0x566684 : 0xffffff)
-      water.material.roughness = storm ? 0.44 : 0.23
+      water.material.roughness = storm ? 0.44 : wet ? 0.32 : 0.2
       sun.castShadow = high
       scene.environmentIntensity = (high ? 1.13 : 0.67) * (night ? 0.68 : 1)
       for (const m of detail) m.visible = high && m.parent!.userData.center.distanceToSquared(p) < 220 ** 2
@@ -1269,7 +1278,8 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
         flecks.instanceMatrix.needsUpdate = true
       }
       for (const g of chunks) g.visible = g.userData.center.distanceToSquared(p) < (high ? 480 : 390) ** 2
-      sun.position.set(p.x + 72, p.y + (light === 1 ? 27 : light === 0 ? 39 : 55), p.z - 38)
+      if (light < 2) sun.position.set(p.x + 31, p.y + (light ? 20 : 31), p.z + 74)
+      else sun.position.set(p.x + 57, p.y + 55, p.z - 54)
       sun.target.position.copy(p)
     },
   }

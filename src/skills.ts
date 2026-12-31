@@ -38,9 +38,6 @@ export class Skills {
     this.lastTap = -1000
     this.pressed = this.special = false
   }
-  get pulse() {
-    return this.burst ? Math.min(1, (271 - this.burst) / 15, this.burst / 28) : 0
-  }
   activate() {
     if (this.energy < 100 || this.burst) return false
     this.energy = 0

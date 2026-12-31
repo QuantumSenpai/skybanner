@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { dt, tune, type Drive } from './drive.ts'
+import type { Chase } from './camera.ts'
 import type { Car } from './car.ts'
 
 const triangle = [0, 1, 2, 2, 1, 3]
@@ -99,7 +100,8 @@ export class Effects {
             side: T.DoubleSide,
           }),
         )
-        jet.scale.set(radius, radius, length)
+        jet.material.forceSinglePass = true
+        jet.scale.set(radius * 0.73, radius * 0.73, length)
         if (radius > 0.05) this.flameColors.push(jet.material.color)
         nozzle.add(jet)
       }
@@ -124,7 +126,7 @@ export class Effects {
     this.wave.visible = false
     this.flames.visible = false
   }
-  step(d: Drive, high: boolean, wet = false) {
+  step(d: Drive, high: boolean, wet = 0) {
     const grit = d.contact === 'concrete'
     if ((d.contact && d.shock > 0.12) || (d.scrape > 0.17 && this.sparkAge > 0.12) || d.landing > 5) {
       this.sparkAge = 0
@@ -231,7 +233,7 @@ export class Effects {
         p.scale.setScalar(0.34 + Math.random() * 0.25)
         p.material.color.setHex(spray ? 0xbfd7e5 : dust ? 0xdfac74 : 0xe8eef2)
         p.material.opacity = spray
-          ? Math.min(0.76, 0.1 + d.speed * 0.003 + d.landing * 0.08 + amount * 0.24)
+          ? Math.min(0.76, wet * (0.14 + d.speed * 0.004) + d.landing * 0.08 + amount * 0.24)
           : dust
             ? 0.44
             : 0.14 + amount * 0.61
@@ -239,22 +241,30 @@ export class Effects {
     }
     this.connected = !dust && !wet
   }
-  render(d: Drive) {
-    const age = 270 - d.skills.burst
-    this.wave.visible = age < 38
+  render(d: Drive, view: Chase) {
+    const age = view.burstTicks
+    this.wave.visible = !view.reduced && view.surge > 0 && age < 30
     if (this.wave.visible) {
       this.wave.position.copy(d.position).y -= 0.38
       this.wave.scale.setScalar(1 + age * 0.34)
-      this.wave.material.opacity = (1 - age / 38) * 0.85
+      this.wave.material.opacity = (1 - age / 30) * 0.85
     }
-    this.flames.visible = d.boost > 0.04
+    const flame =
+      view.surge || (d.thrust === 'shift' ? 0.47 + 0.08 * d.stages.stage : d.thrust === 'assist' ? 0.32 : 0)
+    this.flames.visible = flame > 0
     if (!this.flames.visible) return
-    const tint = d.stages.stage === 3 ? 0xff26c9 : d.stages.stage === 2 ? 0xff870c : 0x168eff
+    const tint = view.surge
+      ? 0x12faff
+      : d.stages.stage === 3
+        ? 0xff26c9
+        : d.stages.stage === 2
+          ? 0xff870c
+          : 0x168eff
     for (const color of this.flameColors) color.setHex(tint)
     this.flames.children.forEach((jet, i) => {
       const power =
-        d.boost * (0.82 + 0.12 * Math.sin(d.ticks * 1.13 + i * 3) + 0.06 * Math.sin(d.ticks * 0.75 + i))
-      jet.scale.set(Math.sqrt(power), Math.sqrt(power), power * (0.87 + d.skills.pulse * 1.4))
+        flame * (0.82 + 0.12 * Math.sin(d.ticks * 1.13 + i * 3) + 0.06 * Math.sin(d.ticks * 0.75 + i))
+      jet.scale.set(Math.sqrt(power), Math.sqrt(power), power * (0.93 + view.surge * 1.24))
     })
   }
 }

@@ -1,15 +1,14 @@
 import * as T from 'three'
 import { road, wrap, nearest, offsetAt } from './circuit.ts'
-import type { Drive } from './drive.ts'
+import { dt, type Drive } from './drive.ts'
 
 export const cameraTune = {
   distance: 5.45,
-  height: 2.16,
-  fov: 65,
-  extraFov: 20,
+  height: 2.01,
+  fov: 62,
+  extraFov: 11,
   lead: 0.067,
   inertia: 9,
-  boostFov: 95,
 }
 export class Chase {
   bridgeIntro = false
@@ -20,14 +19,48 @@ export class Chase {
   elevation = 2.16
   pitch = 0.157
   roll = 0
-  spring = 0
+  baseDistance = cameraTune.distance
   heading = 0
-  boost = 0
+  pull = 0
+  thrustFov = 0
+  burstTicks = 0
+  kick = 0
+  surge = 0
+  compression = 0
+  reduced = false
   height = 0
   slope = 0
   look = 0
   shake = 0
   position = new T.Vector3()
+  reset() {
+    this.pull = this.thrustFov = this.burstTicks = this.kick = 0
+    this.surge = this.compression = this.shake = this.roll = 0
+  }
+  step(d: Drive, reduced: boolean) {
+    this.reduced = reduced
+    if (d.finished || d.wreck) {
+      this.reset()
+      return
+    }
+    const powered = d.thrust === 'burst' && d.skills.burst > 0
+    if (!d.skills.burst) this.burstTicks = 0
+    else if (powered || this.burstTicks) this.burstTicks++
+    const phase = this.burstTicks / 6
+    this.kick = reduced ? 0 : powered ? phase * Math.exp(1 - phase) : this.kick * Math.exp(-16 * dt)
+    if (this.kick < 0.001) this.kick = 0
+    this.surge = powered ? 0.62 + this.kick * 0.38 : 0
+    const shift = d.thrust === 'shift'
+    const target = powered ? 3.1 : shift ? 3.5 : d.thrust === 'assist' ? 0.55 : 0
+    const rate = powered ? 32 : shift ? 16 : 10
+    this.thrustFov = T.MathUtils.damp(this.thrustFov, target, rate, dt)
+    if (!target && this.thrustFov < 0.005) this.thrustFov = 0
+    this.pull = T.MathUtils.damp(this.pull, T.MathUtils.clamp(d.acceleration * 0.014, -0.16, 0.14), 11, dt)
+    this.roll = reduced
+      ? 0
+      : T.MathUtils.damp(this.roll, T.MathUtils.clamp(d.slip, -0.45, 0.45) * d.drift * 0.067, 8, dt)
+    this.compression = d.landing ? Math.min(0.135, d.landing * 0.011) : this.compression * Math.exp(-13 * dt)
+  }
   update(d: Drive, alpha: number, delta: number, menu: boolean, snap: boolean, clock = 0, ready = 0) {
     const cam = this.camera,
       t = cameraTune
@@ -36,7 +69,7 @@ export class Chase {
     const speed = Math.min(d.speed / 67, 1)
     const damp = (v: number, to: number, k: number) => (snap ? to : T.MathUtils.damp(v, to, k, delta))
     const ahead = road[wrap(d.index + Math.round(6 + speed * 15))]
-    const follow = yaw - T.MathUtils.clamp(d.slip, -0.48, 0.48) * 0.78 * Math.min(1, d.drift * 3)
+    const follow = yaw - T.MathUtils.clamp(d.slip, -0.48, 0.48) * 0.9 * Math.min(1, d.drift * 3)
     const bend = Math.sin(ahead.yaw - follow)
     this.heading =
       follow +
@@ -45,20 +78,19 @@ export class Chase {
     this.slope = damp(this.slope, d.grade, 6)
     this.look = damp(this.look, T.MathUtils.clamp(bend, -0.38, 0.38) * t.lead * speed, 5)
     const mode = this.cinema ? 2 : this.mode
-    const target =
-      (mode === 1 ? 7.6 : mode === 2 ? 5.95 : t.distance) + d.pitch * 3 + speed * 0.49 + d.boost * 0.58
-    const lag = this.distance - target
-    const decay = Math.exp(-10 * delta)
-    const impulse = (this.spring + 10 * lag) * delta
-    this.distance = snap ? target : target + (lag + impulse) * decay
-    this.spring = snap ? 0 : (this.spring - 10 * impulse) * decay
+    const framing = T.MathUtils.smoothstep(speed, 0, 1)
+    this.baseDistance = damp(this.baseDistance, mode === 1 ? 7.6 : mode === 2 ? 5.95 : t.distance, 6)
+    this.distance =
+      this.baseDistance +
+      framing * 0.22 +
+      (this.reduced ? 0 : this.pull + 0.028 * this.thrustFov + 0.14 * this.kick)
     this.elevation = damp(this.elevation, mode === 1 ? 3.04 : mode === 2 ? 1.56 : t.height, 6)
-    this.pitch = damp(this.pitch, mode === 1 ? 0.201 : mode === 2 ? 0.087 : 0.157, 6)
-    this.roll = damp(this.roll, T.MathUtils.clamp(d.slip, -0.45, 0.45) * d.drift * 0.081, 8)
+    this.pitch = damp(this.pitch, mode === 1 ? 0.201 : mode === 2 ? 0.087 : 0.143, 6)
     const aspect = cam.aspect
     if (cam.view?.enabled) cam.clearViewOffset()
-    this.boost = damp(this.boost, d.boost, 7)
-    const fov = menu ? 42 : T.MathUtils.lerp(t.fov + t.extraFov * speed, t.boostFov, this.boost)
+    const fov = menu
+      ? 42
+      : t.fov + t.extraFov * framing + (this.reduced ? 0 : this.thrustFov + 4.4 * this.kick)
     cam.fov =
       (2 *
         Math.atan(
@@ -111,12 +143,13 @@ export class Chase {
     if (d.airborne > 0.05) {
       const air = T.MathUtils.smoothstep(d.airborne, 0.05, 0.62)
       cam.position.y += air * 0.49
-      cam.position.addScaledVector(road[d.index].right, Math.sin(d.airborne * 2.4) * air * 0.61)
+      if (!this.reduced)
+        cam.position.addScaledVector(road[d.index].right, Math.sin(d.airborne * 2.4) * air * 0.61)
     }
-    this.shake = snap ? 0 : Math.max(d.shock, d.landing * 0.041, this.shake * Math.exp(-14 * delta))
+    this.shake = snap || this.reduced ? 0 : Math.max(d.shock, this.shake * Math.exp(-14 * delta))
     cam.position.x += this.shake * 0.08 * Math.sin(1.83 * d.ticks)
     cam.position.y += this.shake * 0.109 * Math.cos(1.62 * d.ticks)
-    cam.position.y += d.boost * 0.009 * Math.sin(d.ticks * 1.21)
+    if (!this.reduced) cam.position.y -= this.compression
     cam.rotation.set(
       -this.pitch - Math.min(0.093, d.airborne * 0.09) + this.slope - (1 - fraction) * 0.57,
       this.heading + this.look,
@@ -152,8 +185,7 @@ export class Chase {
     )
     cam.lookAt(root.position.x, root.position.y + 0.63, root.position.z)
     // Leave space for the time and results on the left as the car coasts to a stop.
-    if (cam.aspect > 1.14)
-      cam.setViewOffset(cam.aspect, 1, -0.135 * cam.aspect * u, 0, cam.aspect, 1)
+    if (cam.aspect > 1.14) cam.setViewOffset(cam.aspect, 1, -0.135 * cam.aspect * u, 0, cam.aspect, 1)
     cam.fov = T.MathUtils.radToDeg(
       2 * Math.atan((Math.tan(T.MathUtils.degToRad((41 - 4 * u) / 2)) * 1.73) / cam.aspect),
     )

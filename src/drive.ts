@@ -117,6 +117,8 @@ export class Drive {
   shock = 0
   private quiet = 0
   private walls = new Set<number>()
+  thrust: 'none' | 'shift' | 'burst' | 'assist' = 'none'
+  acceleration = 0
   boosting = false
   boost = 0
   private empty = false
@@ -267,6 +269,8 @@ export class Drive {
     this.heave = this.rebound = this.landingLoad = 0
     this.offRoad = this.braking = false
     this.skills.recover()
+    this.thrust = 'none'
+    this.acceleration = 0
     this.airborne = this.landing = 0
     this.impact = this.quiet = this.scrape = this.shock = 0
     this.contact = ''
@@ -485,6 +489,7 @@ export class Drive {
       )
     }
     const load = grounded ? 1 : 0
+    this.acceleration = load * accel
     this.roll = damp(this.roll, clamp(load * side * 0.0037, -0.085, 0.085), 8, dt)
     this.pitch =
       damp(this.pitch, clamp(load * accel * 0.0045, -0.07, 0.065), 9, dt) -
@@ -643,6 +648,12 @@ export class Drive {
         this.endDrift('driftComplete')
         this.nitro(false)
       }
+    }
+    this.thrust = 'none'
+    if (!stop && !this.finished && !this.wreck && forward >= 0) {
+      if (this.boosting) this.thrust = 'shift'
+      else if (free && burst && this.skills.burst) this.thrust = 'burst'
+      else if (free && !burst && this.skills.assist) this.thrust = 'assist'
     }
     const along = vel.x * section.f.x + vel.z * section.f.z
     const facing = -s * section.f.x - c * section.f.z

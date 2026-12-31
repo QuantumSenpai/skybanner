@@ -1,7 +1,8 @@
 import * as T from 'three'
 
 export const weather = ['Afternoon', 'Sunset', 'Night', 'Rain', 'Monsoon Fury', 'Dust squall']
-export const wetRoad = (light: number) => light === 3 || light === 4
+export const wetness = (light: number) => (light === 4 ? 1 : light === 3 ? 0.74 : 0)
+export const wetRoad = (light: number) => wetness(light) > 0
 export function lightning(time: number) {
   const t = time % 13.7
   return t > 5 && (t < 5.08 || (t > 5.22 && t < 5.34))
@@ -13,12 +14,16 @@ export function pavement(material: T.MeshStandardMaterial) {
   const mirror = new T.PerspectiveCamera(),
     look = new T.Vector3(),
     matrix = new T.Matrix4()
-  const shine = { value: 0 }
+  const shine = { value: 0 },
+    film = { value: 0 },
+    rainTime = { value: 0 }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       roadMirror: { value: target.texture },
       mirrorVP: { value: matrix },
       shine,
+      film,
+      rainTime,
     })
     shader.vertexShader =
       'uniform mat4 mirrorVP; varying vec4 reflected;\n' +
@@ -30,19 +35,45 @@ export function pavement(material: T.MeshStandardMaterial) {
     `,
       )
     shader.fragmentShader =
-      'uniform sampler2D roadMirror; uniform float shine; varying vec4 reflected;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      float track=sin(vMapUv.x*4.18+0.12*sin(vMapUv.y*0.65));
-      float grit=texture2D(map, vMapUv*2.53).r;
-      float roadWear=texture2D(map,vMapUv*.28).r;
-      outgoingLight*=clamp(0.73+3.7*grit+3.4*roadWear-0.13*pow(abs(track),8.),0.63,1.54);
+      'uniform sampler2D roadMirror; uniform float shine, film, rainTime; varying vec4 reflected;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      #include <map_fragment>
+      vec2 road=vMapUv;
+      float patchTone=texture2D(roughnessMap,road*vec2(.38,1./13.)).g;
+      float grit=texture2D(map,road*2.5).r;
+      float wander=.026*sin(road.y*6.2831853/29.);
+      float rut=abs(abs(fract(road.x+wander)-.5)-.215);
+      float worn=(1.-smoothstep(.024,.105,rut))*(1.-smoothstep(32.,95.,vViewPosition.z));
+      float edgeWater=smoothstep(2.52,3.14,abs(road.x-3.));
+      float pool=smoothstep(.73,.91,patchTone+.095*edgeWater-.105*worn);
+      float waterFilm=film*(.43+.57*pool);
+      diffuseColor.rgb=(diffuseColor.rgb*vec3(2.12,2.58,2.76)+.008)
+        *clamp(.97+1.9*(patchTone-.83)+3.*grit-.16*worn,.61,1.36)*(1.-.49*waterFilm);
+    `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+        roughnessFactor=mix(max(.54,roughnessFactor-.095*worn),.19,waterFilm);`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+        vec2 ripple=vec2(0.);
+        if(film>0.){
+          ripple=texture2D(normalMap,road*vec2(2.,3.)+vec2(0.,rainTime*.18)).xy-.5;
+          normal=normalize(mix(normal,nonPerturbedNormal,.74*waterFilm)+vec3(ripple.yx,0.)*.48*waterFilm);
+        }`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
       if(shine>0. && reflected.w>.1 && reflected.w<62.){
         vec2 coord=reflected.xy/reflected.w*.5+.5;
-        float noise=texture2D(roughnessMap,vMapUv*.18).g;
-        float pool=smoothstep(.43,.8,noise+.19*sin(vMapUv.y*3.+sin(vMapUv.x*7.)));
-        vec2 jitter=(texture2D(normalMap,vMapUv).xy-.5)*vec2(.062,.17)*(1.-.86*pool);
+        vec2 jitter=(texture2D(normalMap,road).xy-.5+ripple*.52)*vec2(.073,.21)*(1.-.74*pool);
         vec3 light=texture2D(roadMirror,coord+jitter).rgb;
         light+=texture2D(roadMirror,coord+jitter*.65+vec2(0.,.012)).rgb*.45;
         light+=texture2D(roadMirror,coord+jitter*.4-vec2(0.,.012)).rgb*.45;
@@ -50,10 +81,10 @@ export function pavement(material: T.MeshStandardMaterial) {
       }
       #include <opaque_fragment>
     `,
-      )
+        )
   }
   let last = -99
-  return (
+  function reflect(
     renderer: T.WebGLRenderer,
     scene: T.Scene,
     cam: T.PerspectiveCamera,
@@ -61,7 +92,8 @@ export function pavement(material: T.MeshStandardMaterial) {
     frame: number,
     amount: number,
     high: boolean,
-  ) => {
+  ) {
+    if (!shine.value) last = -99
     shine.value = amount
     if (!amount || frame - last < (high ? 2 : 4)) return
     last = frame
@@ -74,13 +106,22 @@ export function pavement(material: T.MeshStandardMaterial) {
     mirror.updateProjectionMatrix()
     mirror.updateMatrixWorld()
     matrix.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+    const shadows = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
     material.visible = false
     renderer.setRenderTarget(target)
     renderer.render(scene, mirror)
     renderer.setRenderTarget(null)
     material.visible = true
-    renderer.shadowMap.autoUpdate = true
+    renderer.shadowMap.autoUpdate = shadows
+  }
+  return {
+    reflect,
+    surface(amount: number, time: number) {
+      if (!amount) shine.value = 0
+      film.value = amount
+      rainTime.value = time
+    },
   }
 }
 

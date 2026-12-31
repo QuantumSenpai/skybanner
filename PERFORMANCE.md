@@ -1,4 +1,42 @@
-# Final candidate · 31 December 2026 IST
+# Driver-view checks · 31 December 2026 IST
+
+**Live performance NOT MEASURED.** No browser or GPU runs. Vite produced 47 files, 8,447,041 bytes. Five JS chunks total 5,197,976 bytes (1,894,687 gzip level 6). Main and drive still exceed 500 kB. All 38 public files match dist byte for byte. The loader resolved the six revised GLBs with matching revision keys using local bytes. [Vehicle totals](ASSET_MANIFEST.md) include both LODs.
+
+### Decoded profiles
+
+Downward rays 2 cm off centre at 17%, 39%, 52%, 77% and 96% of nominal length from the nose. Heights in cm. Near samples use body and glass, including the old dark roof skins. Far samples use the baked body colours. Wheels, wings and decorative trim excluded. Outer samples at 17.5%, 50% and 80% of length measured from the nose use x = 80.4 cm (Pulse 74.7 cm).
+
+| Rival | 100630e near | Revised near | Revised far | Outer near before → after |
+|---|---|---|---|---|
+| Comet | 97 108 123 104 91 | 68 119 121 82 80 | 68 119 121 82 80 | 93 94 97 → 83 76 95 |
+| Pulse | 102 134 134 134 96 | 84 113 136 132 98 | 84 113 136 132 98 | 98 103 102 → 89 90 98 |
+| Iris | 100 117 128 105 94 | 74 118 128 113 84 | 74 118 128 114 84 | 96 98 100 → 86 82 92 |
+
+Full near bounds in metres (width × height × length, including mirrors and trim) are Comet 2.12 × 1.25 × 4.64, Pulse 2.00 × 1.40 × 3.85, Iris 2.12 × 1.28 × 4.64, taxi 2.17 × 1.74 × 4.63, auto 1.72 × 1.77 × 2.89 and bus 2.79 × 3.06 × 8.55. Rival footprints remain 1.83 × 4.62 and 1.71 × 3.83 for Pulse. Both LODs meet the 3 mm tyre height tolerance. Pivot positions differ by at most 11.5 mm across LODs.
+
+### Static scene checks
+
+- Mock textures and canvas, actual Three scene graph. World instanced meshes stayed at 786, instances rose from 49,598 to 51,723, materials fell from 78 to 77. Removed one overlay per visible road section per colour pass. Single-pass blended glazing and flame cones. Additional geometry also participates in existing shadow and reflection passes. No extra targets. The High shadow box spans 68 × 68 m, down from 84 × 84 m. The 64 px cube still takes six views per update, with the existing 36-frame interval and movement gate plus sky invalidation. The 512 × 288 planar target refreshes every other frame on High during wet racing. Low racing skips that pass.
+- UV continuity across all 23 sections. Three cycles through six skies (24 selections) restored the same dry lighting and road state. Eight fleet wet/dry cycles restored shared material IDs and values. Afternoon sky peak and direct light aligned within 0.01 rad. Static rays cleared opaque roadside casters from the four grid roofs and three start-straight samples. These checks exclude traffic occlusion and the GPU shader result.
+
+### Simulated motion, separate from observed frames
+
+Projected Astra R mesh at 1280 × 720, level road, zero acceleration. At 0 / 36 / 67 m/s, width changed from 332 / 253 / 202 px to 355 / 305 / 272 px. Horizon y changed from 271 / 287 / 298 to 274 / 283 / 290 px. All 135 approach samples for ramps and crest were in the frustum across three modes and three laptop aspects. Occlusion needs manual review.
+
+Synthetic steps at 60 Hz, sampled at 30, 60 and 120 render updates/s. Matched samples of FOV, distance, camera y, roll and thrust channels agreed within 1e-9. First nonzero tick at 17 ms, first possible displayed change at 33 ms on 30 Hz. Reproduced the old isolated FOV 90% times of 417 ms (Shift) and 500 ms (burst). Reanimate easing.ts analysed 61 samples each for Shift and burst.
+
+| Trigger | Peak and settling value | Time to 90% | Time to remove 90% on release |
+|---|---|---|---|
+| Acceleration +7.7 m/s² or braking −13 m/s² | +10.8 or −16 cm camera travel | 217 ms | 217 ms at zero acceleration |
+| Shift held | +3.5° | 150 ms | 233 ms |
+| Powered Q | +7.37° at 100 ms, +3.1° sustained within 10% by 533 ms | 67 ms to 90% of peak | 233 ms from steady, 183 ms on peak cancel |
+| Free assist | +0.55°, no burst cue | 233 ms | 233 ms |
+| Drift at 0.35 rad slip | 1.34° roll | 300 ms | 300 ms |
+| Landing at 10 m/s | 11 cm compression on first tick | 17 ms | 183 ms from peak |
+
+Only powered Q overshot its sustained value (137.4% relative to the one-second endpoint). Exhaust and edge cue start on the first powered tick. Brake, lift or cancellation cuts the powered cue. Pause held samples unchanged for 300 ms. Wreck, restart, recovery and finish clear transient offsets. Numeric checks do not measure input-to-screen latency.
+
+# Earlier candidate · 31 December 2026 IST
 
 Static production output only. Vite emitted 47 files totalling 8,344,738 bytes, including 38 byte-identical public files. Five JS chunks total 5,193,201 bytes raw and 1,894,054 bytes compressed separately with gzip level 6. Vite still warns about the 586 kB main and 4.60 MB drive chunks. Rapier embeds its WebAssembly. Serve compressed JS at the site root.
 

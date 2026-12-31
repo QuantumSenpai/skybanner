@@ -1,6 +1,6 @@
 import { progress } from './boot.ts'
 import { Launch } from './skills.ts'
-import { lens, weather, wetRoad } from './weather.ts'
+import { lens, weather, wetRoad, wetness } from './weather.ts'
 import { artwork } from './art.ts'
 import { displays, startLights } from './displays.ts'
 import { Run, clock, type EventName } from './run.ts'
@@ -17,7 +17,7 @@ import { RaceTime } from './raceTime.ts'
 import { Rivals } from './rivals.ts'
 import { Traffic } from './traffic.ts'
 import { Car } from './car.ts'
-import { trafficModel, tram } from './fleet.ts'
+import { fleetWeather, trafficModel, tram } from './fleet.ts'
 import { Chase } from './camera.ts'
 import { buildWorld } from './world.ts'
 
@@ -73,6 +73,7 @@ conditions.onclick = () => {
 function setLight(value: number) {
   car.sampled = -999
   light = value
+  fleetWeather(fleet, wetRoad(light))
   drive.surfaceGrip = light === 4 ? 0.88 : wetRoad(light) ? 0.94 : light === 5 ? 0.96 : 1
   get('light').textContent = weather[light]
   dirty = true
@@ -270,6 +271,7 @@ function start(next = 'playing') {
   traffic.reset(run.ambient)
   rivals.reset(run.racing)
   raceTime.reset()
+  chase.reset()
   nearUntil = 0
   effects.reset()
   launch = new Launch()
@@ -397,6 +399,7 @@ function pauseOnBlur() {
 }
 drive.onRecover = () => {
   raceTime.reset()
+  chase.reset()
   run.recover()
   nearUntil = impactFlash = 0
   effects.reset()
@@ -420,7 +423,8 @@ function updateHUD() {
     gate.textContent = '0' + (drive.nextGate + 1) + ' / 08'
   }
   get('impact').style.opacity = String(reducedMotion.matches ? 0 : impactFlash)
-  const rush = Math.min(1, Math.max(0, drive.speed - 30) / 49 + drive.boost * 0.4)
+  const powerCue = Math.max(chase.surge, chase.thrustFov * 0.13)
+  const rush = reducedMotion.matches ? 0 : Math.min(1, Math.max(0, drive.speed - 30) / 49 + powerCue * 0.55)
   edges.style.opacity = high ? String(rush) : '0'
   speed.textContent = String(Math.round(drive.speed * 3.6))
   if (run.name !== 'cruise') time.textContent = clock(drive.ticks)
@@ -445,7 +449,7 @@ function updateHUD() {
     : ''
   position.classList.toggle('passed', passed)
   lines.classList.toggle('running', rush > 0)
-  lines.style.opacity = String(rush * (0.34 + drive.boost * 0.66))
+  lines.style.opacity = String(rush * (0.34 + powerCue * 0.66))
   percent.textContent = chain.percent + '%'
   zones.style.width = chain.percent + '%'
   combo.hidden = !chain.combo
@@ -502,7 +506,7 @@ function frame(now: number) {
   }
   dirty = false
   const { chain } = run
-  acc += mode === 'playing' ? raceTime.advance(elapsed) : elapsed
+  if (mode === 'playing') acc += raceTime.advance(elapsed)
   const stepped = acc >= dt
   while (acc >= dt) {
     acc -= dt
@@ -538,7 +542,8 @@ function frame(now: number) {
         run.ambient ? traffic : undefined,
         chain.combo !== lastCombo ? chain.combo : 0,
       )
-    effects.step(drive, high, wetRoad(light))
+    chase.step(drive, reducedMotion.matches)
+    effects.step(drive, high, wetness(light))
     if (run.name !== 'attack' && !reducedMotion.matches && !drive.finished && raceTime.trigger(drive)) {
       acc = dt * 0.999
       break
@@ -550,10 +555,10 @@ function frame(now: number) {
     }
   }
   if (mode === 'playing' && stepped) updateHUD()
-  const alpha = mode === 'playing' ? acc / dt : 1
+  const alpha = mode === 'playing' || mode === 'paused' ? acc / dt : 1
   if (mode === 'start' && !shop?.dialog.open && !reducedMotion.matches) lobbyTime += elapsed
   const wet = wetRoad(light)
-  car.update(drive, alpha, keys.has('Space') || held('S', 'Down'), wet, drive.skills.pulse)
+  car.update(drive, alpha, keys.has('Space') || held('S', 'Down'), wet, chase.surge)
   if (shop?.dialog.open) {
     shop.update(elapsed)
     car.reflect(renderer, shop.stage, frames++, high, false)
@@ -575,11 +580,11 @@ function frame(now: number) {
     car.root.rotation.y = a.yaw
     for (const w of car.wheels) w.rotation.x -= travel / tune.radius
   }
-  if (!finishing) effects.render(drive)
+  if (!finishing) effects.render(drive, chase)
   chase.update(
     drive,
     alpha,
-    elapsed,
+    mode === 'paused' ? 0 : elapsed,
     mode === 'start',
     snap,
     lobbyTime,
@@ -622,7 +627,7 @@ function frame(now: number) {
     bridge ? 1030 : drive.index,
   )
   droplets(visualTime, light, drive.speed, high)
-  updateDisplays(chain, tick, light >= 4 ? 1.6 : 1, drive.skills.pulse, finishing)
+  updateDisplays(chain, tick, light >= 4 ? 1.6 : 1, chase.surge, finishing)
   if (!bridge) car.reflect(renderer, scene, frames++, high, wet)
   world.reflect(
     renderer,
@@ -630,10 +635,10 @@ function frame(now: number) {
     chase.camera,
     car.root.position.y,
     frames,
-    lobby ? 0.89 : wet && high && !bridge ? 0.84 : 0,
+    lobby ? 0.89 : high && !bridge ? wetness(light) * 0.91 : 0,
     high,
   )
-  document.body.classList.toggle('bursting', drive.skills.burst > 0 && mode === 'playing')
+  document.body.classList.toggle('bursting', chase.surge > 0 && mode === 'playing')
   renderer.render(scene, chase.camera)
   requestAnimationFrame(frame)
 }

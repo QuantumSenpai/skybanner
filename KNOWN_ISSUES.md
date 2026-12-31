@@ -1,6 +1,8 @@
-# Final candidate · 31 December 2026 IST
+# Driver-view update · 31 December 2026 IST
 
-No issues were entered in the playtest form. The following priorities come from project evidence and code review.
+**P1 · Owner acceptance pending.** The last revision looked too similar in motion and the vehicle styles felt mismatched. Check the first five seconds of Afternoon, rear silhouettes and glazing at both LODs, contact on grades, storefront clearance, wet reflections, burst release and reduced motion. Offline checks cannot confirm GPU shader compilation, visual balance or frame pacing. Mirrors and trim can extend beyond the unchanged collision boxes. The wet reflection still uses one local plane and fades on the approach to grade changes.
+
+## Prior candidate · 31 December 2026 IST
 
 - **P0** No confirmed crash, missing production file, broken gate or privacy failure in the checks run. Browser startup and deployment still need manual confirmation. Four sound edits with unresolved preview provenance are excluded from both packages.
 - **P1** The QR thumbnail now stays in its own button, and generated QR previews include white space. The selected sky waits for its image before replacing the last one. Verify laptop layouts, QR scanning, cold weather changes, vehicle contact, LOD transitions, the opening cut, wet balance and the revised audio mix manually. First-use shader costs and sustained performance remain unmeasured on this candidate.

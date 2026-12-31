@@ -40,6 +40,12 @@ export function frontage(station: boolean, style: number) {
     c.lineWidth = 12
     c.stroke()
     c.shadowColor = 'transparent'
+    c.save()
+    c.clip()
+    c.lineWidth = 31
+    c.strokeStyle = '#0d192bc9'
+    c.stroke()
+    c.restore()
     c.fillStyle = '#282e2c'
     c.fillRect(x - 2, y - r, 4, h + r)
     c.fillRect(x - r, y, 2 * r, 5)
@@ -47,7 +53,17 @@ export function frontage(station: boolean, style: number) {
   }
   for (let n = 0; n < 4; n++) {
     arch(96 + n * 192, 134, 54, 110)
-    if (!station) arch(96 + n * 192, 350, 54, 98)
+    if (!station) {
+      const x = 96 + n * 192
+      arch(x, 350, 54, 98)
+      if ((style + n) % 3 === 1) {
+        c.fillStyle = ['#325951', '#70443b', '#3a535d', '#406454'][style]
+        c.fillRect(x - 49, 351, 98, 94)
+        c.fillStyle = '#11232b99'
+        for (let y = 355; y < 445; y += 8) c.fillRect(x - 45, y, 90, 4)
+        c.fillRect(x - 3, 351, 6, 94)
+      }
+    }
   }
   if (station) {
     for (let n = 0; n < 3; n++) arch(128 + n * 256, 566, 102, 213)
@@ -58,7 +74,12 @@ export function frontage(station: boolean, style: number) {
       const x = 192 * n
       c.fillStyle = '#82776b'
       c.fillRect(x, 590, 14, 178)
-      if ((n + style) % 3 === 0) {
+      if (style === 3) {
+        for (let j = 0; j < 12; j++) {
+          c.fillStyle = ['#f79b16', '#ffe690', '#d94142'][j % 3]
+          c.fillRect(x + 19 + j * 14, 607, 10, 47 + 31 * Math.sin(j * 0.58) ** 2)
+        }
+      } else if ((n + style) % 3 === 0) {
         for (let y = 604; y < 768; y += 6) {
           c.fillStyle = '#656968'
           c.fillRect(x + 14, y, 178, 4)

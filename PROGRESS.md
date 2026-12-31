@@ -1,6 +1,21 @@
 # SkyBanner production progress
 
-## Final local candidate · 31 December 2026 IST
+## Driver-view pass · 31 December 2026 IST
+
+Started on clean main at `100630e9dc12c0e965ce02a0b39b5dcbfa6441e2`, before the 18:00 IST freeze. That checkout added four modes since 88ecec2 but left the vehicle GLBs unchanged. No evidence of a cache fault. The owner's P1 report concerns consistency between cars and a lack of visible change in the chase view.
+
+Applied [REA](https://github.com/morluto/rea) to the supplied static findings and local evidence. The [creator's breakdown](https://andersonmancini.dev/projects/endurance-racing) describes WebGPU weather and reflections. SkyBanner uses its existing WebGL lighting and planar target. The saved sunset preview informs material contrast only. No source art or reference code was reused.
+
+| Study and evidence | What it establishes | Inference and build | Check and readiness |
+|---|---|---|---|
+| Earlier grid, pass and race JPEGs plus fleet generator | Similar roofs and a shared cross-section despite different colours | Change the profiles first. Give each rival its own cabin, wheel arches, tail cavities and lamps. Rebuild taxi, auto and bus. | Decoded profiles, wheels, loader and both LODs checked. Judge the pass in motion. |
+| Earlier gallery and grid, translucent glass and one contact plane | Pale cabin highlights and weak contact under tyres | Separate paint, glass and rubber. Add wheel contact to each existing shadow draw and align sky and sun. | Wet/dry material IDs and lighting restored. Check sorting, shadows and light roofs by eye. |
+| Earlier chase road and repeated shop groups, eight wear bands for six lanes | Dark uniform pavement and repeated awnings | Map paired wear paths to lanes, vary pooled water, storefront depth and crowns, separate steel highlights from cool shade. | Road seams and static scene counts checked. Check legibility and shimmer in motion. |
+| Saved drive.webm samples show cuts and no reliable thrust timing. Source used one damped boost input. | A measured input delay cannot be inferred from the clip. | Separate speed, acceleration, active thrust, drift and landing in Chase. | [Reanimate](https://github.com/NiazMorshed2007/reanimate) numeric series and fixed-tick regressions passed. Check feel on the straight. |
+
+Applied [Craft Anything](https://github.com/storytold/craft-anything) manually through Study → Build → Check → Ready. Corrected projected body details, a repeated bridge flange, sign clearance and a render-dependent drift response. All ten sequential suites and production build passed. Ready for owner playtest only. [Measurements](PERFORMANCE.md) include the remaining limits.
+
+## Prior local candidate · 31 December 2026 IST
 
 The working tree was clean on main at 88ecec2. The first clock check was 12:39:27 IST, before the 18:00 feature freeze and 23:59 submission deadline. A source snapshot was preserved. No playtest issue entries or new screenshots accompanied the approval. Prior production grid, pass, garage and vehicle evidence informed the review.
 

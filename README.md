@@ -11,7 +11,7 @@
 
 **SkyBanner** is a keyboard racing game on a fictional 4.52 km Kolkata street circuit. Six one-way lanes weave past yellow taxis, trams, Bengali shop signs and riverfront cranes before crossing the Howrah Bridge trusses. Slip past a taxi or finish a clean drift to put your own banner on the next stretch of road.
 
-The screenshots below show earlier builds. The current menu adds a mode selector.
+The screenshots below show earlier builds. They predate the new vehicle bodies, road materials and chase framing.
 
 ![The gold Astra R approaching the steel towers of Howrah Bridge at sunset](docs/howrah.jpg)
 
@@ -50,7 +50,7 @@ Choose a car, paint, plate, weather and graphics quality on the grid. Use Tab to
 
 **Keep the chain alive.** Land the next move within five seconds. At ×2 a SkyDrone flies your banner over the road. At ×4 a pair of drones takes over. A crash breaks the streak, but you keep the zones you earned.
 
-**Race the three rivals.** Comet carries a high rear wing, Pulse has a black roof spoiler, and Iris has twin round lamps on each side. A green +1 means you just gained a place. Your position appears next to race time. The pink, blue and violet markers on the minimap are competitors. City Takeover is scored separately.
+**Race the three rivals.** Look for Comet’s wide wing and twin light strips, Pulse’s upright tail and C-shaped lamps, and Iris’s sloping roof and four round lamps. A green +1 means you just gained a place. Your position appears next to race time. The pink, blue and violet markers on the minimap are competitors. City Takeover is scored separately.
 
 **Time your nitro.** Hold Shift to progress from blue to amber to pink. Release when the amber RELEASE cue appears, then press Shift again within 0.27 seconds. A perfect input jumps to stage III and saves 35% fuel for the first 0.8 seconds. Release Space after 10 clean metres of drift for a short kick. A 15 m drift still earns a city claim.
 

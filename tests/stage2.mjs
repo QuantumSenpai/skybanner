@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { MeshStandardMaterial, PerspectiveCamera, Raycaster, ShaderLib, Vector3 } from 'three'
+import { pavement, wetness } from '../src/weather.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import R from '@dimforge/rapier3d-compat'
@@ -7,6 +9,42 @@ import { Drive } from '../src/drive.ts'
 import { count, road } from '../src/circuit.ts'
 import { Traffic } from '../src/traffic.ts'
 import { Rivals } from '../src/rivals.ts'
+
+const asphalt = new MeshStandardMaterial()
+const roadSurface = pavement(asphalt)
+const shader = { ...ShaderLib.standard, uniforms: {} }
+asphalt.onBeforeCompile(shader)
+assert.match(shader.fragmentShader, /roughnessFactor=mix/)
+assert.match(shader.fragmentShader, /outgoingLight=mix/)
+const { film, shine, roadMirror } = shader.uniforms
+const camera = new PerspectiveCamera()
+const targets = new Set()
+let passes = 0
+const renderer = {
+  shadowMap: { autoUpdate: true },
+  setRenderTarget(target) {
+    if (target) targets.add(target)
+  },
+  render() {
+    assert.equal(asphalt.visible, false)
+    assert.equal(this.shadowMap.autoUpdate, false)
+    passes++
+  },
+}
+for (const [frame, light] of [0, 3, 3, 0, 4, 0].entries()) {
+  const water = wetness(light)
+  roadSurface.surface(water, frame / 60)
+  roadSurface.reflect(renderer, {}, camera, 0, frame, water * 0.91, true)
+  assert.equal(film.value, [0, 0.74, 0.74, 0, 1, 0][frame])
+  assert.equal(shine.value, water * 0.91)
+  assert.ok(asphalt.visible && renderer.shadowMap.autoUpdate)
+}
+assert.equal(passes, 2)
+assert.equal(targets.size, 1)
+assert.equal([...targets][0].texture, roadMirror.value)
+roadSurface.surface(wetness(3), 1)
+roadSurface.reflect(renderer, {}, camera, 0, 60, 0, false)
+assert.ok(film.value > 0 && !shine.value && passes === 2)
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const traffic = ['taxi', 'compact', 'sedan', 'suv', 'bus', 'truck', 'auto', 'tram']
@@ -16,11 +54,20 @@ for (const name of [...traffic, 'comet', 'pulse', 'iris']) {
   const glb = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
   assert.ok(glb.parser.json.extensionsRequired.includes('EXT_meshopt_compression'))
   assert.deepEqual(glb.scene.children.map((o) => o.name), ['Near', 'Far'])
+  glb.scene.updateMatrixWorld()
   let limit = ambient ? 20000 : 60000
   for (const level of glb.scene.children) {
     const [body, ...wheels] = level.children
     assert.equal(wheels.length, name === 'tram' ? 8 : name === 'auto' ? 3 : 4)
     assert.ok(body.children.some((o) => o.material.name === 'Brake'))
+    if (!ambient) {
+      const length = name === 'pulse' ? 3.83 : 4.62
+      const shell = body.children.filter((m) => ['Paint', 'Glass', 'Distant'].includes(m.material.name))
+      const ray = new Raycaster(new Vector3(0.02, 3, length * 0.27), new Vector3(0, -1, 0))
+      const expected = { comet: 0.82, pulse: 1.32, iris: 1.13 }
+      const [rear] = ray.intersectObjects(shell)
+      assert.ok(Math.abs(rear.point.y - expected[name]) < 0.04, name + ' rear profile ' + level.name)
+    }
     for (const wheel of wheels) {
       wheel.geometry.computeBoundingBox()
       const box = wheel.geometry.boundingBox

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { contactGeometry } from './fleet.ts'
 import { compress } from './compress.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tune, type Drive } from './drive.ts'
@@ -36,12 +37,14 @@ const paint = new T.MeshPhysicalMaterial({
     side: T.DoubleSide,
   }),
   crystal = new T.MeshPhysicalMaterial({
-    color: 0x204762,
+    color: 0x122737,
     metalness: 0.32,
     roughness: 0.085,
     clearcoat: 1,
     transparent: true,
-    opacity: 0.66,
+    opacity: 0.75,
+    depthWrite: false,
+    forceSinglePass: true,
     side: T.DoubleSide,
   }),
   electric = flat(0x26353b),
@@ -84,7 +87,8 @@ white.color.multiplyScalar(2.1)
 function mesh(parent: T.Group, g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) {
   const obj = new T.Mesh(g, m)
   obj.position.set(x, y, z)
-  obj.castShadow = true
+  obj.castShadow = m !== crystal
+  obj.receiveShadow = m === paint || m === carbon
   parent.add(obj)
   return obj
 }
@@ -392,10 +396,16 @@ function hypercar() {
       box(body, black, [0.326, 0.028, 0.06], [s * 0.59, 0.226 + j * 0.05, -2.319]).rotation.y = -s * 0.19
     }
     for (const x of [0.69, 0.536]) {
-      mesh(body, new T.TorusGeometry(0.071, 0.007, 6, 28), chrome, s * x, 0.242, 2.448)
-      mesh(body, new T.CylinderGeometry(0.078, 0.069, 0.276, 32), chrome, s * x, 0.242, 2.303).rotation.x =
-        Math.PI / 2
-      mesh(body, new T.CylinderGeometry(0.064, 0.063, 0.018, 32), black, s * x, 0.242, 2.439).rotation.x =
+      mesh(body, new T.TorusGeometry(0.06, 0.005, 6, 28), chrome, s * x, 0.242, 2.435)
+      mesh(
+        body,
+        new T.CylinderGeometry(0.063, 0.069, 0.2, 28, 1, true),
+        rotor,
+        s * x,
+        0.242,
+        2.333,
+      ).rotation.x = Math.PI / 2
+      mesh(body, new T.CylinderGeometry(0.055, 0.05, 0.09, 28), black, s * x, 0.242, 2.38).rotation.x =
         Math.PI / 2
     }
     for (let j = 0; j < 4; j++)
@@ -684,6 +694,7 @@ export class Car {
       minFilter: T.LinearMipmapLinearFilter,
     }),
   )
+  sampledSky: T.Texture | null = null
   sampled = -999
   markImpact(d: Drive) {
     if (d.shock < 0.22 || !d.contact) return
@@ -696,7 +707,8 @@ export class Car {
   reflect(renderer: T.WebGLRenderer, scene: T.Scene, frame: number, high: boolean, wet: boolean) {
     paint.roughness = wet ? 0.126 : 0.208
     paint.clearcoatRoughness = wet ? 0.052 : 0.085
-    crystal.roughness = wet ? 0.047 : 0.085
+    crystal.roughness = wet ? 0.052 : 0.108
+    crystal.opacity = wet ? 0.81 : 0.75
     if (!high) {
       paint.envMap = crystal.envMap = null
       this.sampled = -999
@@ -704,9 +716,12 @@ export class Car {
     }
     if (
       frame - this.sampled < 36 ||
-      (this.sampled >= 0 && this.probe.position.distanceToSquared(this.root.position) < 16)
+      (scene.environment === this.sampledSky &&
+        this.sampled >= 0 &&
+        this.probe.position.distanceToSquared(this.root.position) < 16)
     )
       return
+    this.sampledSky = scene.environment
     this.sampled = frame
     this.probe.position.copy(this.root.position).y += 1.11
     this.root.visible = false
@@ -717,7 +732,7 @@ export class Car {
     this.root.visible = true
     paint.envMap = crystal.envMap = this.probe.renderTarget.texture
     paint.envMapIntensity = 1.45
-    crystal.envMapIntensity = 1.23
+    crystal.envMapIntensity = 0.92
   }
   wheels: T.Group[] = []
   constructor() {
@@ -764,8 +779,8 @@ export class Car {
     canvas.width = canvas.height = 128
     const ctx = canvas.getContext('2d')!
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    gradient.addColorStop(0, '#000e')
-    gradient.addColorStop(0.56, '#000c')
+    gradient.addColorStop(0, '#000c')
+    gradient.addColorStop(0.56, '#0009')
     gradient.addColorStop(0.81, '#0005')
     gradient.addColorStop(1, '#0000')
     ctx.fillStyle = gradient
@@ -793,7 +808,15 @@ export class Car {
     }
     const shadow = mesh(
       this.root,
-      new T.PlaneGeometry(3.37, 6.85),
+      contactGeometry(
+        2.04,
+        4.82,
+        this.wheels.map((_, i) => ({
+          x: ((i % 2) - 0.5) * tune.track,
+          y: tune.radius,
+          z: (i < 2 ? -0.5 : 0.5) * tune.wheelbase,
+        })),
+      ),
       new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false }),
       0,
       0.022,
@@ -805,7 +828,7 @@ export class Car {
   }
   update(d: Drive, alpha: number, hand = false, wet = false, surge = 0) {
     if (!d.ticks) scuff.value.w = 0
-    this.shadow.visible = !d.airborne
+    this.shadow.visible = !d.airborne && Math.min(...d.suspension) > -0.25
     this.root.position.lerpVectors(d.previous, d.position, alpha)
     this.root.position.y -= tune.height
     this.root.rotation.set(

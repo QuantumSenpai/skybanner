@@ -1,20 +1,69 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { road, transitOffset, wrap } from './circuit.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { offsetAt, road, transitOffset, wrap } from './circuit.ts'
 import type { Motorist } from './traffic.ts'
 
+const revision: Record<string, string> = {
+  comet: '96a5c333',
+  iris: '1f386b3a',
+  pulse: '9ec068a5',
+  auto: '61e9b656',
+  bus: '9b064347',
+  taxi: '033345a6',
+}
 const liveries = ['comet', 'pulse', 'iris']
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const bodies = new Map<string, Promise<T.Group>>()
 function load(name: string) {
   const folder = liveries.includes(name) ? 'rivals' : 'traffic'
+  const version = revision[name] ? '?v=' + revision[name] : ''
   if (!bodies.has(name))
     bodies.set(
       name,
-      loader.loadAsync('/models/' + folder + '/' + name + '.glb').then((g) => g.scene),
+      loader.loadAsync('/models/' + folder + '/' + name + '.glb' + version).then((g) => g.scene),
     )
   return bodies.get(name)!
+}
+
+export function contactGeometry(
+  width: number,
+  length: number,
+  wheels: { x: number; z: number; y: number }[],
+) {
+  const pieces = [new T.PlaneGeometry(width * 1.58, length * 1.36)]
+  for (const { x, y, z } of wheels) pieces.push(new T.PlaneGeometry(y * 2.25, y * 3.2).translate(x, -z, 0))
+  return mergeGeometries(pieces)
+}
+
+export function fleetWeather(fleet: T.Group, wet: boolean) {
+  fleet.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return
+    const mat = part.material
+    if (mat.name === 'Paint') {
+      mat.metalness = 0.5
+      mat.roughness = wet ? 0.159 : 0.237
+      mat.clearcoatRoughness = wet ? 0.068 : 0.108
+    } else if (mat.name === 'Glass') {
+      mat.color.setHex(0x132737)
+      mat.roughness = wet ? 0.064 : 0.123
+      mat.opacity = wet ? 0.81 : 0.74
+      mat.metalness = 0.48
+    }
+  })
+}
+
+function wheelFinish(shader: T.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <metalnessmap_fragment>',
+    `
+    #include <metalnessmap_fragment>
+    float alloy = smoothstep(0.025, 0.22, vColor.r);
+    roughnessFactor = mix(0.87, 0.29, alloy);
+    metalnessFactor = alloy * 0.72;
+  `,
+  )
 }
 
 function vehicle(asset: T.Group, shadow: T.Material, width: number, length: number) {
@@ -37,12 +86,22 @@ function vehicle(asset: T.Group, shadow: T.Material, width: number, length: numb
         mat.depthWrite = false
         mat.forceSinglePass = true
       }
+      part.receiveShadow = !i && mat.name !== 'Glass'
       part.castShadow = !i && (mat.name === 'Paint' || mat.name === 'Trim')
     })
+    if (!i && !Array.isArray(wheels.material) && pivots[0].geometry.attributes.color)
+      wheels.material.onBeforeCompile = wheelFinish
     wheels.castShadow = !i
     return { group, body, lamp, wheels, pivots, radius }
   })
-  const contact = new T.Mesh(new T.PlaneGeometry(width * 1.62, length * 1.46), shadow)
+  const contact = new T.Mesh(
+    contactGeometry(
+      width,
+      length,
+      levels[0].pivots.map((p) => p.position),
+    ),
+    shadow,
+  )
   contact.rotation.x = -Math.PI / 2
   contact.position.y = 0.026
   root.add(contact)
@@ -79,18 +138,23 @@ function vehicle(asset: T.Group, shadow: T.Material, width: number, length: numb
     wheels.instanceMatrix.needsUpdate = true
     if (!wheels.boundingSphere) wheels.computeBoundingSphere()
   }
-  return { root, animate }
+  return { root, animate, contact }
 }
 
 export async function trafficModel(c: Motorist, rival: number, shadow: T.Material) {
-  const { root, animate } = vehicle(await load(liveries[rival] ?? c.kind), shadow, c.width, c.length)
+  const { root, animate, contact } = vehicle(await load(liveries[rival] ?? c.kind), shadow, c.width, c.length)
   return {
     root,
     update(alpha: number, eye: T.Vector3, high: boolean) {
       root.position.lerpVectors(c.last, c.position, alpha)
       root.position.y -= 0.62
       const slope = (road[wrap(c.index + 1)].p.y - road[wrap(c.index - 1)].p.y) / 4
-      root.rotation.set(slope, T.MathUtils.lerp(c.lastYaw, c.yaw, alpha), road[c.index].bank, 'YXZ')
+      const r = road[c.index]
+      const along = (root.position.x - r.p.x) * r.f.x + (root.position.z - r.p.z) * r.f.z
+      const ground = r.p.y + r.bank * offsetAt(root.position, c.index) + along * slope
+      if (!c.stunned || root.position.y < ground) root.position.y = ground
+      contact.visible = root.position.y - ground < 0.09
+      root.rotation.set(slope, T.MathUtils.lerp(c.lastYaw, c.yaw, alpha), r.bank, 'YXZ')
       animate(
         root.position.distanceToSquared(eye),
         high ? 72 : 46,

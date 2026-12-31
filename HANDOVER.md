@@ -14,7 +14,13 @@ Use Node 26. On a new machine run `npm ci`, then `npm run dev -- --host 127.0.0.
 - Four optional left ramps are at 438 m, 1336 m, 2312 m (Howrah) and 3158 m. Use the centre or right to bypass them. Approach straight above 170 km/h and steer in the first 0.22 s of flight for a 360. Shift works in the air. A clean forward landing earns 13% nitro and 20 charge. Tap Space just before takeoff or touchdown for Perfect Flow, 24% nitro, 35 charge and half a second of momentum. Each ramp and the later crest can pay once per race.
 - Crossing the final gate freezes the clock and starts a 3.65 s tracking shot. Enter or Escape skips it. Reduced motion goes straight to results.
 
-## Final candidate · 31 December 2026 IST
+## Driver-view update · 31 December 2026 IST
+
+- Start with Circuit Race, Afternoon, normal chase. On a 16:9 display the lens runs from 62° to 73° with speed. Shift adds up to 3.5°. A powered Q burst peaks around +7.37° and settles at +3.1°. Camera response advances with the 60 Hz simulation. Reduced motion removes the thrust offsets, drift roll, lateral air movement and impact shake.
+- The loader in `src/fleet.ts` caches one scene per model. For the six rebuilt assets, `?v=` is the first eight SHA-256 digits of the processed GLB under `public/models/`. Refresh those digits after editing models. The local generator is in ignored `assets-src/models/fleet.mjs`. The original is in `assets-src/backup-100630e/fleet.mjs`. Neither is needed to run the game.
+- Verify Afternoon → Rain → Afternoon in race, especially after a cold sky load. See [offline checks](PERFORMANCE.md). The earlier archived build predates these changes.
+
+## Prior candidate · 31 December 2026 IST
 
 **Thermal guardrail.** The owner performs all browser gameplay testing. Use sequential deterministic Node checks and the build only. No automatic browser, recording, gameplay benchmark or concurrent worker runs. Leave no background workloads. Older procedures below are historical.
 
