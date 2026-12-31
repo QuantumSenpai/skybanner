@@ -2,15 +2,13 @@ import type { Traffic } from './traffic.ts'
 import { wetRoad } from './weather.ts'
 import type { Drive } from './drive.ts'
 
+const startup = ['engine0.wav', 'start.mp3', 'rev.mp3']
 const files = [
-  'engine0.wav',
   'engine2.wav',
   'engine5.wav',
   'exhaust.wav',
   'skid.wav',
-  'start.mp3',
   'pass.mp3',
-  'rev.mp3',
   'pop.mp3',
   'metal_heavy_002.wav',
   'metal_heavy_004.wav',
@@ -18,9 +16,9 @@ const files = [
   'glass_heavy_001.wav',
 ]
 const samples = new Map<string, AudioBuffer>()
-export function loadSounds() {
-  const decoder = new OfflineAudioContext(1, 1, 44100)
-  for (const file of files) {
+const decoder = new OfflineAudioContext(1, 1, 44100)
+export function loadSounds(grid: boolean) {
+  for (const file of grid ? startup : files) {
     void fetch('/sfx/' + file)
       .then((r) => r.arrayBuffer())
       .then((data) => decoder.decodeAudioData(data))

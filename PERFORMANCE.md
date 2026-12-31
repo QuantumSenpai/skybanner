@@ -1,3 +1,32 @@
+# Production measurements · Stage 2
+
+31 December 2026 IST · Apple M5, 16 GB, macOS 27.2.1, Chrome for Testing 159.0.8154.6 headless, ANGLE Metal, 1280×720 DPR 1, High, Afternoon, Astra R, default poster, Digital, SFX on. Node 26.9.0 and Vite 8.4.6 preview on loopback. One browser, one context and one page at a time. No capture during frame measurements. Per-frame Three.js totals include secondary passes. Calculation rules are in the Stage 0 section.
+
+| Measure | Stage 0 High A | Stage 1 High A | Stage 2 launch |
+|---|---:|---:|---:|
+| Intervals | 6,357 | 5,651 | 179 |
+| Mean FPS | 60.02 | 60.02 | 60.53 |
+| P95 / P5 FPS | 63.69 / 56.50 | 64.10 / 56.18 | 64.10 / 56.82 |
+| 1% low FPS | 45.94 | 45.22 | 44.64 |
+| P95 / P99 / worst ms | 17.7 / 21.1 / 29.9 | 17.8 / 21.0 / 36.6 | 17.6 / 22.4 / 22.4 |
+| Mean draw calls | 495 | 424 | 394 |
+| Mean triangles | 330,103 | 322,841 | 377,368 |
+| JS heap MiB first / last / peak | 47.8 / 53.1 / 66.7 | 52.3 / 64.9 / 66.0 | 49.39 / 56.03 / 60.09 |
+| Load event cold / warm ms | 89.3 / 24.8 | 90.4 / 24.5 | 92.9 / 28.4 |
+| Interactive cold / warm ms | 1,741.9 / 510.4 | 1,734.1 / 506.9 | 1,747.2 / 546.3 |
+| First positive tick cold / warm ms | 4,907.6 / 3,591.7 | 4,881.7 / 3,595.4 | 4,872.2 / 3,633.0 |
+| Cold bytes at ready / post-GO | 3,016,634 / 3,841,308 | 3,018,602 / 3,843,276 | 3,946,251 / 4,770,925 |
+| JS gzip bytes | 1,864,358 | 1,866,352 | 1,891,932 |
+| Production bytes | 7,428,381 | 7,433,323 | 8,423,492 |
+
+**Scope.** Prior frame figures are whole laps. Stage 2 is the first 180 driving ticks only, using the same centre-seeking keyboard controller and timing method with music off. No intervals above 33.33 ms. Peak 1,030 calls and 691,806 triangles. Dense grid geometry and a short window prevent a sustained FPS comparison. The final build prewarms the reflection sprite with the hero lights hidden. The program count held at 109 through launch, previously 108 to 109 at about tick 66. Temporary response instrumentation for counters was confined to the QA browser. A separate 64-frame silent VP8 clip and screenshots used the preceding steering-corrected build. Console and HTTP checks were clean. Swap usage stayed at 872.19 MiB and the observed swap-out counter did not rise. No thermal warning was recorded. Actual temperature NOT MEASURED.
+
+**Loading.** Original responses, no hooks in the game bundle. Default music, 20 Mbps each way via CDP, no added latency. Final cold timing uses main-BVVr5lEn.js immediately before matching hidden headlights in shader preparation. Warm timing uses the same tab after cold on main-DPhSf60B.js before the launch grip and sprite corrections. Click to GO was 3,031.3 / 3,016.4 ms cold / warm. Click to first positive HUD tick was 3,090.9 / 3,033.6 ms. Stage 2 bytes include HTTP headers through 520 ms after control. The GLBs contributed 899,000 body bytes. The first all-at-once cold attempt took 5,407.6 ms to control. Staggered loads reached 5,131.3 ms. Overlapping city shader preparation with grid downloads reached 4,932.6 ms and the later cold observation above. Variability exceeds the observed 9.5 ms difference from Stage 1. No speedup inferred.
+
+**Final output.** main-CU6VmFmH.js including Three.js, GLTFLoader and the decoder is 581,443 B raw and 163,490 B gzip. drive-QisnLgtb.js including Rapier is 4,600,089 / 1,725,150 B. Other JS contributes 3,292 B gzip. Totals are 5,187,819 B raw and 1,891,932 B using Node gzipSync per file. The 51 production files include all public assets byte-for-byte. Existing Vite large chunk warning remains.
+
+**NOT MEASURED** · Full-lap Stage 2 browser timing or total transfer through finish, Low, recorded FPS, true cold/warm loads of the final shader-only revision, separate GPU memory, prolonged thermal behavior, remote hosting or mobile. The requested single-job thermal protocol favours the short checks. Stage 1 sustained and recorded measurements follow.
+
 # Production measurements · Stage 1
 
 31 Dec 2026 IST. Reproduce from the local commit titled `feat: upgrade six-lane racing, traffic flow and arcade handling`. The measured production files are `main-CFK1mwxX.js` and `drive-BEAxpjDh.js`. Baseline and percentile definitions appear below. The earlier pre-fix High and Low data had complete 5,635-tick laps. High B was interrupted. The full-lap and network numbers below cover the bend correction before the final impact fix. The final build uses `main-DVqOiKqL.js` and the same drive chunk. Final artifact sizes and the targeted regression are listed separately. The full-lap measurements were retained at the user's request to avoid repeating completed work on an overheating Mac.

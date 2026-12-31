@@ -1,5 +1,13 @@
 # SkyBanner production progress
 
+## Stage 2 · 31 December 2026 IST
+
+Approved on main from 3ccf684. Recovered the original directive and checked the clean tree at 12:09 IST. The freeze is 18:00 IST and submission closes at 23:59 IST. The local change is titled `feat: ship original vehicle GLBs and improve rival racing`. No remote operation, deployment or change to pre-upgrade.
+
+- Completed the original GLB fleet, hero finish, rival lines, pass feedback and finish ordering. Corrected bus doors, exposed the auto front wheel and reduced first-second rival yaw error from about 36° to 2.7° in a centre-line fixture. No changes to player controls, gates, weather grip, traffic placement protections or reward logic.
+- Nine suites, TypeScript and production build passed. Reviewed all eleven designs from five angles/distances under three lighting presets and checked production racing footage. The controlled cold check fell from 5.408 s to 4.872 s before the last reflection shader correction. The final short launch check saw zero new programs. See [scope and limits](PERFORMANCE.md).
+- The browser observed no runtime HTTP requests outside loopback and zero requests from either local image selection. The previous QR overlap, audio provenance and human playtest items remain open. Stage 3 audio is pending explicit approval. No new asset downloads required for Stage 2.
+
 ## Stage 1 · 31 December 2026 IST
 
 Resumed on main at 00:55 IST, before the 18:00 freeze. The Stage 0 documentation commit was `fbba774`. Stage 1 was explicitly authorized. No changes to the baseline tag, dependencies, media or asset licences. No push. No later stage started.

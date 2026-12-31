@@ -15,7 +15,8 @@ import { Drive, dt, models, tune } from './drive.ts'
 import { RaceTime } from './raceTime.ts'
 import { Rivals } from './rivals.ts'
 import { Traffic } from './traffic.ts'
-import { Car, trafficModel } from './car.ts'
+import { Car } from './car.ts'
+import { trafficModel, tram } from './fleet.ts'
 import { Chase } from './camera.ts'
 import { buildWorld } from './world.ts'
 
@@ -92,7 +93,7 @@ const surfaces = new Promise<void>((resolve) => {
   T.DefaultLoadingManager.onLoad = resolve
 })
 const world = buildWorld(scene, renderer)
-loadSounds()
+loadSounds(true)
 progress(2, 'Preparing cars and physics…')
 const droplets = lens(get('lens') as HTMLCanvasElement)
 let frames = 0,
@@ -157,8 +158,24 @@ const traffic = new Traffic(drive.world)
 const rivals = new Rivals(drive, traffic)
 const raceTime = new RaceTime()
 const field = drive.field
-const cars = field.map((c, i) => trafficModel(c, i, rivals.cars[i - traffic.cars.length]?.color))
-for (const car of cars) scene.add(car.root)
+const shadow = car.shadow.material as T.Material
+const fleet = new T.Group()
+scene.add(fleet)
+const cars: Awaited<ReturnType<typeof trafficModel>>[] = []
+async function loadCars(near: boolean) {
+  await Promise.all(
+    field.map(async (c, i) => {
+      if ((c.position.distanceToSquared(drive.position) < 100 ** 2) !== near) return
+      cars[i] = await trafficModel(c, i - traffic.cars.length, shadow)
+      fleet.add(cars[i].root)
+    }),
+  )
+}
+const [updateTram] = await Promise.all([
+  tram(fleet, shadow),
+  loadCars(true),
+  renderer.compileAsync(scene, chase.camera),
+])
 let nearUntil = 0
 drive.onEvent = (e, d) => {
   chain.event(e, d.driftDistance)
@@ -247,7 +264,14 @@ T.DefaultLoadingManager.onLoad = () => {
   car.sampled = -999
 }
 progress(4, 'Preparing shaders…')
-await renderer.compileAsync(scene, chase.camera)
+const distant = loadCars(false)
+car.root.visible = false
+renderer.setRenderTarget(car.probe.renderTarget as T.WebGLCubeRenderTarget)
+renderer.compile(car.flares[0], chase.camera, scene)
+renderer.setRenderTarget(null)
+car.root.visible = true
+await renderer.compileAsync(fleet, chase.camera, scene)
+loadSounds(false)
 const atlas = get('atlas') as HTMLDialogElement
 let resumeMap = false
 function toggleMap() {
@@ -362,7 +386,7 @@ function updateHUD() {
         ? 'III · PERFECT'
         : ['NITRO', 'I · NITRO', 'II · SURGE', 'III · MAX'][boost.stage]
   const passed = drive.ticks < rivals.passUntil
-  position.textContent = (passed ? 'PASS  ' : 'POS  ') + rivals.rank + ' / 4'
+  position.textContent = (passed ? '+' + rivals.placesGained + '  P' : 'POS  ') + rivals.rank + ' / 4'
   position.classList.toggle('passed', passed)
   lines.classList.toggle('running', rush > 0)
   lines.style.opacity = String(rush * (0.34 + drive.boost * 0.66))
@@ -504,6 +528,7 @@ function frame(now: number) {
   const x = Math.sin(chase.heading),
     z = Math.cos(chase.heading)
   for (const [i, c] of cars.entries()) {
+    if (!c) continue
     if (i >= traffic.cars.length && !field[i].body.isEnabled()) {
       c.root.visible = false
       continue
@@ -524,6 +549,7 @@ function frame(now: number) {
   const lobby = mode === 'start'
   const tick = Math.max(0, drive.ticks - 1 + alpha)
   const visualTime = lobby ? lobbyTime : tick / 60 + (finishing ? finishTime : 0)
+  updateTram(visualTime, chase.camera.position, high)
   world.update(car.root.position, visualTime, high, light, lobby, drive.index)
   droplets(visualTime, light, drive.speed, high)
   updateDisplays(chain, tick, light >= 4 ? 1.6 : 1, drive.skills.pulse, finishing)
@@ -543,6 +569,7 @@ function frame(now: number) {
 }
 last = performance.now()
 frame(last)
+await distant
 progress(5, 'Ready')
 await new Promise(requestAnimationFrame)
 action.textContent = 'Start race'

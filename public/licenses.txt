@@ -484,7 +484,7 @@ Worn Cracked Plaster by Amal Kumar https://polyhaven.com/a/worn_cracked_plaster
 Concrete Wall 004 by Charlotte Baglioni and Dario Barresi https://polyhaven.com/a/concrete_wall_004
 https://creativecommons.org/publicdomain/zero/1.0/
 
-meshoptimizer (Three.js bundled simplifier)
+meshoptimizer (Three.js bundled simplifier and Meshopt decoder)
 
 MIT License
 

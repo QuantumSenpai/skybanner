@@ -2,11 +2,33 @@
 
 Stage 0 reviewed the local files at `677841f` and source pages. No new creative files were imported. Paths below are relative to the repository. Keep downloads in ignored `assets-src/`. Neither that directory nor `refs/` existed or had tracked files. Reference captures in `docs/` stay outside the build. No GLBs, external vehicle textures or original recording packs were present. Preserve [shipped notices](public/licenses.txt) and [credits](CREDITS.md).
 
+## Stage 2 · production vehicles
+
+All eleven assets are original, unbranded SkyBanner models by the project under [MIT](LICENSE). No third-party creative source or download. Paths below are within public/models. The local authoring files in ignored assets-src/models include wheels.py, rims.blend, wheels.json, fleet.mjs and the intermediate GLBs. Blender 5.3 authored the radial wheel meshes. Custom panel and cabin meshes were assembled offline and processed using glTF Transform 4.5.1 and meshoptimizer 1.1.1. Only the processed files are needed to build or play.
+
+| Model | File | Near triangles | Far triangles | GLB body bytes | Near / far draws |
+|---|---|---:|---:|---:|---:|
+| Sedan | `traffic/sedan.glb` | 11,044 | 1,180 | 74,384 | 7 / 4 |
+| Hatchback | `traffic/compact.glb` | 11,052 | 1,180 | 74,848 | 7 / 4 |
+| SUV | `traffic/suv.glb` | 11,116 | 1,244 | 75,444 | 7 / 4 |
+| Kolkata yellow taxi | `traffic/taxi.glb` | 12,592 | 1,720 | 88,824 | 7 / 4 |
+| City bus | `traffic/bus.glb` | 11,812 | 1,444 | 85,504 | 7 / 4 |
+| Truck | `traffic/truck.glb` | 10,284 | 1,564 | 77,320 | 7 / 4 |
+| Auto-rickshaw | `traffic/auto.glb` | 8,220 | 1,264 | 65,736 | 7 / 4 |
+| Tram car | `traffic/tram.glb` | 16,804 | 2,784 | 102,060 | 7 / 4 |
+| Comet | `rivals/comet.glb` | 12,516 | 1,288 | 83,128 | 7 / 4 |
+| Pulse | `rivals/pulse.glb` | 12,452 | 1,264 | 82,868 | 7 / 4 |
+| Iris | `rivals/iris.glb` | 12,976 | 1,788 | 88,884 | 7 / 4 |
+
+Totals include every wheel per model. Draws are counted from the runtime hierarchy for a fully visible single colour pass, including one instanced wheel draw and one shared-map contact shadow. Near uses five shell primitives and far uses two. Scene shadow and reflection passes are extra. The two tram cars reuse one file. Cold GLB bodies total 899,000 bytes in the preview.
+
+The source GLBs passed glTF Validator with zero errors. Reordering, 14-bit positions, 8-bit normals, vertex colours and required EXT_meshopt_compression plus KHR_mesh_quantization reduce transfer. The final files were decoded with both glTF Transform and the game's Three.js decoder. tests/stage2.mjs checks budgets, wheel hierarchy, contact height, brake materials and decreasing LOD counts. Clear coat uses KHR_materials_clearcoat. No new image textures need KTX2. Existing surface textures and sound files are unchanged.
+
 ## READY TO USE · current release inventory
 
 These are existing runtime files. Provenance gaps below must stay visible. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) requires no credit. Preserve voluntary credits and all software, font and CC BY notices.
 
-- [Project source](https://github.com/QuantumSenpai/skybanner/tree/677841f) under [MIT](LICENSE) supplies procedural vehicles, liveries, drones, Kolkata, signage, poster, effects, synthesized layers and `public/favicon.svg`. No separate model filenames. `public/sky-fm.mp3` is identified in project records as an original OpenAI Sound track looped with FFmpeg. No upstream file or provider receipt in Git. Preserve it unchanged.
+- [Project source](https://github.com/QuantumSenpai/skybanner/tree/677841f) under [MIT](LICENSE) supplies procedural vehicles, liveries, drones, Kolkata, signage, poster, effects, synthesized layers and `public/favicon.svg`. This describes the baseline. The new GLBs are listed above. `public/sky-fm.mp3` is identified in project records as an original OpenAI Sound track looped with FFmpeg. No upstream file or provider receipt in Git. Preserve it unchanged.
 - Three.js, meshoptimizer and ktx-parse retain MIT text. Rapier retains Apache 2.0. The locally built Barlow families retain OFL 1.1. No new dependencies.
 - [Poly Haven licence](https://polyhaven.com/license) and [texture](https://api.polyhaven.com/assets?t=textures) and [sky](https://api.polyhaven.com/assets?t=hdris) catalogues checked. All below are CC0. Runtime basenames under `public/surfaces/` are reduced JPGs unless noted. Source identifiers link to the originals. Exact upstream download filenames were not preserved in Git.
 
@@ -83,5 +105,4 @@ None auditioned or approved to ship. Whole-file stereo float buffers at native r
 
 ## NO SUITABLE ASSET FOUND
 
-- Stage 2 P1. No inspected listing cleared both provenance and technical requirements for sedan, hatchback, SUV, yellow taxi, bus, truck, auto-rickshaw, tram or the three rivals. Prefer original unbranded Blender masters in `assets-src/models/`. Preserve the player. Validate exported GLBs, wheel pivots, material and draw counts, LODs, scale and memory before shipment. No user download recommended.
 - Stage 3 P1. No verified matched six-loop set of low, medium and high on/off load takes. The contact recordings are audition candidates. Also unresolved are clean wet tyres, suspension, road bed, barricade variations, distinct three-stage boost and drone sources. No unverified substitutes selected.

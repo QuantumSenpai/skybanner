@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
+import { road } from '../src/circuit.ts'
 import { Drive, dt } from '../src/drive.ts'
 import { Chase } from '../src/camera.ts'
 import { Traffic } from '../src/traffic.ts'
@@ -73,6 +74,7 @@ for (let tick = 0; tick < 60 * 160 && finishes.size < 3; tick++) {
   traffic.after(d)
   rivals.after(d)
   for (const car of rivals.cars) {
+    if (tick < 60) assert.ok(Math.cos(car.yaw - road[car.index].yaw) > 0.98, 'controlled launch')
     if (car.finished) finishes.add(car)
     assert.ok(car.position.distanceTo(car.last) < 2)
   }

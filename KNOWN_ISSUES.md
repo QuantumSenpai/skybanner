@@ -1,3 +1,10 @@
+# Stage 2 follow-up · 31 December 2026 IST
+
+- Medium · A cold load at 20 Mbps on loopback had little margin under five seconds. Host all files at the site root with compression for JS. Check the actual host before a timed demo. The first load on the final shader-only revision and real hosting latency are NOT MEASURED.
+- Low · Close inspection shows simplified seat silhouettes, model-specific hard LOD transitions, approximate contact shadows and a rigid tram body over segmented rails. The tram is scenery beyond the barriers. The sports cars retain their sedan and compact collision footprints.
+- Low · During a dense grid launch, triangle submissions exceed the Stage 1 whole-lap mean. The short sample does not establish sustained performance. Full browser laps, recording benchmarks, Low frame times, memory soak, headset listening and human race balance were not repeated. Reuse the earlier evidence and do not run concurrent browser jobs.
+- Historical issues below apply where unresolved, especially the optional QR preview overlap. The finish screen provides the second QR view.
+
 # Stage 1 follow-up · 31 December 2026 IST
 
 - The six-lane road, same-direction fleet and occupancy-aware recovery replace the Stage 0 road and reset behavior below. The centre is intentionally clear of ambient traffic. Three rivals still race through it. A centre-line benchmark earned 0% takeover, so test how quickly new players discover drifts and close passes. No reward thresholds changed.

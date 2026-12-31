@@ -115,10 +115,10 @@ export function frontage(station: boolean, style: number) {
 }
 
 // Both lines run outside the guardrails. Hide the turnaround beyond the visible district.
-export function transit(scene: T.Scene, elevated: boolean) {
+export function metro(scene: T.Scene) {
   const train = new T.Group()
-  const shell = new T.MeshStandardMaterial({ color: elevated ? 0xe5e8e4 : 0xffe4a6 })
-  const stripe = new T.MeshLambertMaterial({ color: elevated ? 0x1c61a1 : 0x157260 })
+  const shell = new T.MeshStandardMaterial({ color: 0xe5e8e4 })
+  const stripe = new T.MeshLambertMaterial({ color: 0x1c61a1 })
   const glass = new T.MeshStandardMaterial({ color: 0x183549, metalness: 0.53 })
   const cube = new T.BoxGeometry()
   function box(mat: T.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
@@ -130,7 +130,7 @@ export function transit(scene: T.Scene, elevated: boolean) {
   }
   box(shell, 0, 1.87, 0, 2.84, 2.98, 14.5)
   box(glass, 0, 2.12, 0, 2.88, 1.15, 14.56)
-  box(stripe, 0, 0.95, 0, 2.91, elevated ? 0.36 : 1.23, 14.63)
+  box(stripe, 0, 0.95, 0, 2.91, 0.36, 14.63)
   box(glass, 0, 0.29, 0, 2.35, 0.55, 13.35)
   box(shell, 0, 3.42, 0, 3, 0.23, 14.8)
   for (let i = -7; i <= 7; i += 2) box(shell, 0, 2.13, i, 2.96, 1.2, 0.17)
@@ -138,15 +138,14 @@ export function transit(scene: T.Scene, elevated: boolean) {
     box(shell, 0, 1.77, s * 5, 2.99, 2.64, 1.24)
     box(glass, 0, 2.05, s * 5, 3.02, 1.1, 0.93)
     box(shell, 0, 1, s * 7.35, 0.48, 0.48, 0.12)
-    if (!elevated) box(glass, 0, 4.27, s * 0.82, 0.085, 2.27, 0.086).rotation.x = -s * 0.8
   }
-  const cars = Array.from({ length: elevated ? 4 : 2 }, () => train.clone())
+  const cars = Array.from({ length: 4 }, () => train.clone())
   scene.add(...cars)
   return (time: number, p: T.Vector3) => {
-    const start = elevated ? 1710 : 32,
-      end = elevated ? 1980 : 310
-    const phase = elevated ? 6.7 : 3.65
-    const head = start + ((time * phase + (elevated ? 25 : 45)) % (end - start + 52))
+    const start = 1710,
+      end = 1980
+    const phase = 6.7
+    const head = start + ((time * phase + 25) % (end - start + 52))
     cars.forEach((car, j) => {
       const i = head - j * 7.6,
         n = Math.floor(i)
@@ -154,8 +153,8 @@ export function transit(scene: T.Scene, elevated: boolean) {
       if (!car.visible) return
       const r = road[n],
         next = road[n + 1]
-      const x = transitOffset(elevated),
-        y = elevated ? 8.1 : 0.14
+      const x = transitOffset(true),
+        y = 8.1
       car.position.lerpVectors(r.at(x, y), next.at(x, y), i - n)
       car.rotation.set((next.p.y - r.p.y) / 2, r.yaw, 0, 'YXZ')
     })

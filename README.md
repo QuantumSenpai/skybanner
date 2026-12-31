@@ -37,7 +37,7 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 
 **Keep the chain alive.** Land the next move within five seconds. At ×2 a SkyDrone flies your banner over the road. At ×4 a pair of drones takes over. A crash breaks the streak, but you keep the zones you earned.
 
-**Race the three rivals.** Your position appears next to race time. The pink, blue and violet markers on the minimap are competitors. City Takeover is scored separately.
+**Race the three rivals.** Comet carries a high rear wing, Pulse has a black roof spoiler, and Iris has twin round lamps on each side. A green +1 means you just gained a place. Your position appears next to race time. The pink, blue and violet markers on the minimap are competitors. City Takeover is scored separately.
 
 **Time your nitro.** Hold Shift to progress from blue to amber to pink. Release when the amber RELEASE cue appears, then press Shift again within 0.27 seconds. A perfect input jumps to stage III and saves 35% fuel for the first 0.8 seconds. Release Space after 10 clean metres of drift for a short kick. A 15 m drift still earns a city claim.
 
@@ -59,14 +59,24 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 | <kbd>M</kbd> / <kbd>Esc</kbd> | Open the circuit map / pause or resume |
 | <kbd>Enter</kbd> | Shorten the countdown or skip the finish shot |
 
+## Submission and judge walkthrough
+
+Use the local Stage 2 checkout for this build. Run `npm test` followed by `npm run build`. Serve the contents of `dist/` at the HTTP or HTTPS site root, keeping the folder structure and `licenses.txt`. Use JS compression and serve GLB files as `model/gltf-binary`. No backend or remote game assets are needed. Opening the HTML directly from disk will not work.
+
+1. Start in Afternoon on High. Show the paint, plate and rotating view in Garage. Use the default Kolkata artwork or select a local 2:1 image.
+2. Start the race and press W on the final pulse. Show the rivals, yellow taxis and the tram to the left. Keep space for a pass and watch the position beside the clock.
+3. On a bend, steer with Space held for 15 m, then release. Follow with another clean drift or close pass within five seconds to send a SkyDrone over the road.
+4. Use Shift on a straight. Open M to point out the four optional left ramps. Take the Howrah ramp near 2.31 km or stay central to bypass it. Try Q at full charge.
+5. Clear all eight gates. Show race position, time and City Takeover on the results screen.
+
 ## Under the hood
 
 [Three.js](src/world.ts) renders the city. [Rapier](src/drive.ts) runs the driving simulation at 60 Hz. The [road geometry](src/circuit.ts) also supplies the points for the animated circuit above.
 
 | Command | Purpose |
 | :--- | :--- |
-| `npm test` | Run all eight suites, including road, recovery, traffic, handling and race checks |
+| `npm test` | Run all nine suites, including road, recovery, traffic, handling and race checks |
 | `npm run build` | Type-check the project and build the static game in `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `node_modules/.bin/vite preview --host 127.0.0.1` | Serve the production build locally |
 
 [Engineering notes](HANDOVER.md) · [MIT license](LICENSE) · [Art, sound and dependency credits](CREDITS.md)

@@ -1,7 +1,7 @@
 import { wetRoad, lightning, pavement } from './weather.ts'
 import * as T from 'three'
 import { read, VK_FORMAT_BC1_RGB_SRGB_BLOCK } from 'three/addons/libs/ktx-parse.module.js'
-import { frontage, transit, harbour } from './kolkata.ts'
+import { frontage, metro, harbour } from './kolkata.ts'
 import { sites } from './skychain.ts'
 import {
   laneCount,
@@ -545,8 +545,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       map.needsUpdate = true
     }
   })
-  const updateTram = transit(scene, false),
-    updateMetro = transit(scene, true)
+  const updateMetro = metro(scene)
   for (const ramp of ramps) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(ramp.vertices, 3))
@@ -1242,7 +1241,6 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
           j === (phase < 5 ? 0 : phase < 6 ? 1 : 2) ? [0xff3022, 0xffbd21, 0x3eff99][j] : 0x24282b,
         ),
       )
-      updateTram(time, p)
       updateMetro(time, p)
       wind.value = time
       ripples.offset.y = time * (storm ? 0.067 : 0.022)

@@ -29,24 +29,23 @@ const carbon = new T.MeshPhysicalMaterial({
 })
 const paint = new T.MeshPhysicalMaterial({
     color: 0xffac12,
-    metalness: 0.69,
+    metalness: 0.54,
     roughness: 0.224,
     clearcoat: 1,
-    clearcoatRoughness: 0.1,
+    clearcoatRoughness: 0.085,
     side: T.DoubleSide,
   }),
   crystal = new T.MeshPhysicalMaterial({
-    color: 0x17364a,
-    metalness: 0.51,
+    color: 0x204762,
+    metalness: 0.32,
     roughness: 0.085,
     clearcoat: 1,
     transparent: true,
-    opacity: 0.79,
+    opacity: 0.66,
     side: T.DoubleSide,
   }),
   electric = flat(0x26353b),
   rotor = metal(0x757376, 0.84, 0.46),
-  glass = metal(0x1b3347, 0.72, 0.105),
   black = metal(0x11151a)
 const scuff = { value: new T.Vector4() },
   burn = { value: 0 },
@@ -80,7 +79,8 @@ const chrome = metal(0xb9c6ce, 0.8, 0.23),
   trim = metal(0x313741)
 const brake = flat(0xf21819),
   lights = flat(0xff4835),
-  white = flat(0xf6ffff)
+  white = flat(0xe4f6ff)
+white.color.multiplyScalar(2.1)
 function mesh(parent: T.Group, g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) {
   const obj = new T.Mesh(g, m)
   obj.position.set(x, y, z)
@@ -392,6 +392,7 @@ function hypercar() {
       box(body, black, [0.326, 0.028, 0.06], [s * 0.59, 0.226 + j * 0.05, -2.319]).rotation.y = -s * 0.19
     }
     for (const x of [0.69, 0.536]) {
+      mesh(body, new T.TorusGeometry(0.071, 0.007, 6, 28), chrome, s * x, 0.242, 2.448)
       mesh(body, new T.CylinderGeometry(0.078, 0.069, 0.276, 32), chrome, s * x, 0.242, 2.303).rotation.x =
         Math.PI / 2
       mesh(body, new T.CylinderGeometry(0.064, 0.063, 0.018, 32), black, s * x, 0.242, 2.439).rotation.x =
@@ -690,7 +691,8 @@ export class Car {
     scuff.value.set(c * dx - s * dz, d.contactPoint.y - d.position.y + tune.height, s * dx + c * dz, d.shock)
   }
   reflect(renderer: T.WebGLRenderer, scene: T.Scene, frame: number, high: boolean, wet: boolean) {
-    paint.roughness = wet ? 0.135 : 0.224
+    paint.roughness = wet ? 0.126 : 0.208
+    paint.clearcoatRoughness = wet ? 0.052 : 0.085
     crystal.roughness = wet ? 0.047 : 0.085
     if (!high) {
       paint.envMap = crystal.envMap = null
@@ -711,7 +713,8 @@ export class Car {
     renderer.shadowMap.autoUpdate = shadows
     this.root.visible = true
     paint.envMap = crystal.envMap = this.probe.renderTarget.texture
-    paint.envMapIntensity = 1.34
+    paint.envMapIntensity = 1.45
+    crystal.envMapIntensity = 1.23
   }
   wheels: T.Group[] = []
   constructor() {
@@ -761,7 +764,8 @@ export class Car {
     const ctx = canvas.getContext('2d')!
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
     gradient.addColorStop(0, '#000e')
-    gradient.addColorStop(0.62, '#000a')
+    gradient.addColorStop(0.56, '#000c')
+    gradient.addColorStop(0.81, '#0005')
     gradient.addColorStop(1, '#0000')
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, 128, 128)
@@ -812,8 +816,8 @@ export class Car {
     this.body.position.y = d.heave
     this.body.rotation.set(d.pitch, 0, d.roll)
     const hot = hand || d.braking
-    brake.color.setRGB(hot ? 6 : 1, hot ? 0.094 : 0.006, 0.003)
-    lights.color.setRGB(hot ? 9 : 2, hot ? 0.17 : 0.016, 0.004)
+    brake.color.setRGB(hot ? 8 : 0.76, hot ? 0.14 : 0.006, 0.003)
+    lights.color.setRGB(hot ? 10 : 1.75, hot ? 0.22 : 0.016, 0.004)
     for (const f of this.flares) f.material.opacity = hot ? 0.83 : 0.21
     this.glow.intensity = hot ? (wet ? 12 : 5) : 0.25
     const lift = Math.max(surge, d.boost * 0.83, Math.min(1, d.speed / 60) * (hot ? 1 : 0.5))
@@ -837,215 +841,5 @@ export class Car {
       w.rotation.y = i < 2 ? d.steerAngle : 0
       w.rotation.x = -d.travel / tune.radius
     }
-  }
-}
-
-import type { Motorist } from './traffic.ts'
-import { road, wrap } from './circuit.ts'
-// Each traffic car draws its four wheels together using this shared rim.
-const hub = new T.CylinderGeometry(0.349, 0.349, 0.216, 18).rotateZ(Math.PI / 2)
-const rim = hub.toNonIndexed()
-const colors = []
-for (let i = 0; i < rim.attributes.position.count; i++) {
-  const side = Math.abs(rim.attributes.normal.getX(i)) > 0.95
-  const v = side && Math.floor(i / 3) % 2 ? 0.22 : 0.019
-  colors.push(v, v, v)
-}
-rim.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-const wheelMaterial = new T.MeshLambertMaterial({ vertexColors: true })
-
-export function trafficModel(c: Motorist, id: number, livery?: number) {
-  const root = new T.Group(),
-    shell = new T.Group()
-  root.add(shell)
-  const { kind, length: l, width: w, height: h } = c
-  const taxi = kind === 'taxi',
-    bus = kind === 'bus',
-    cargo = bus || kind === 'van',
-    short = cargo || kind === 'compact' || kind === 'suv'
-  const finish = metal(
-    livery ??
-      (taxi
-        ? 0xffb310
-        : bus
-          ? 0x158ea8
-          : [0x375775, 0xa53528, 0xd9dddf, 0x334049, 0xe3d7b8, 0x246963, 0x807674][id % 7]),
-    0.31,
-    0.35,
-  )
-  finish.roughness = 0.265
-  const lamp = flat(0xb51d12)
-  const belt = cargo ? 1.14 : h * 0.58
-  const shape = [
-    [-0.5, 0.4, 0.76],
-    [-0.487, 0.456, 0.844],
-    [-0.46, 0.48, 0.91],
-    [-0.32, 0.5, 0.98],
-    [0.28, 0.5, 1],
-    [0.46, 0.48, 0.98],
-    [0.489, 0.46, 0.943],
-    [0.5, 0.425, 0.88],
-  ]
-  for (const s of [-1, 1]) {
-    strip(
-      shell,
-      finish,
-      shape.map(([z, x, y]) => [
-        [0, belt * y + 0.026, z * l],
-        [s * w * x * 0.58, belt * y + 0.013, z * l],
-        [s * w * x * 0.85, belt * y, z * l],
-        [s * w * x, belt * y - 0.075, z * l],
-        [s * w * x * 1.014, belt * 0.61, z * l],
-        [s * w * x, 0.29, z * l],
-        [s * w * x * 0.92, 0.19, z * l],
-        [0, 0.19, z * l],
-      ]),
-    )
-    const back = short ? 0.48 : 0.32,
-      front = cargo ? -0.45 : -0.29
-    const cabin = [
-      [front, belt * 0.95, 0.44],
-      [cargo ? -0.37 : -0.113, h - 0.085, 0.36],
-      [back - 0.14, h - 0.065, 0.37],
-      [back, short ? h - 0.21 : belt, 0.436],
-    ]
-    strip(
-      shell,
-      glass,
-      cabin.map(([z, y, x]) => [
-        [0, y + 0.045, z * l],
-        [s * x * w, y - 0.03, z * l],
-        [s * w * 0.456, belt - 0.04, z * l],
-      ]),
-    )
-    const roofFront = cargo ? -0.37 : -0.113
-    const roofBack = short ? 0.436 : back - 0.14
-    strip(
-      shell,
-      finish,
-      [
-        [roofFront, h - 0.078],
-        [roofFront + 0.05, h],
-        [roofBack - 0.04, h],
-        [roofBack, h - 0.08],
-      ].map(([z, y]) => [
-        [0, y + 0.045, z * l],
-        [s * w * 0.29, y - 0.009, l * z],
-        [s * w * 0.37, y - 0.045, l * z],
-        [s * w * 0.395, y - 0.104, l * z],
-      ]),
-    )
-    for (let j = 1; j <= (bus ? 6 : 2); j++) {
-      const z = roofFront + ((roofBack - roofFront) * j) / (bus ? 6 : 2)
-      strip(
-        shell,
-        finish,
-        [z * l - 0.052, z * l + 0.052].map((a) => [
-          [s * w * 0.465, belt - 0.04, a],
-          [s * w * 0.38, h - 0.033, a],
-        ]),
-      )
-    }
-    box(shell, trim, [0.024, 0.035, 0.17], [s * w * 0.49, belt - 0.16, 0])
-    if (taxi || bus)
-      box(shell, bus ? white : metal(0x163d69), [0.018, 0.084, l * 0.78], [s * w * 0.5, belt - 0.17, 0])
-    box(shell, black, [0.466, short ? 0.27 : 0.17, 0.081], [s * w * 0.334, belt * 0.7, l * 0.495])
-    for (const dy of [-0.028, 0.028])
-      box(shell, lamp, [0.401, 0.029, 0.068], [s * w * 0.334, belt * 0.7 + dy, l * 0.502])
-    box(shell, chrome, [0.084, 0.061, 0.068], [s * w * 0.246, belt * 0.7, l * 0.504])
-    box(shell, white, [0.36, 0.14, 0.08], [s * w * 0.324, belt * 0.64, -l * 0.5])
-    box(shell, chrome, [0.16, 0.1, 0.17], [s * w * 0.52, belt + 0.065, -0.19 * l])
-  }
-  for (const s of [-1, 1]) {
-    box(
-      shell,
-      finish,
-      [w * 0.85, belt * 0.87 - 0.2, 0.082],
-      [0, (belt * 0.87 + 0.2) / 2, s * (l * 0.5 - 0.04)],
-    )
-    box(shell, taxi ? chrome : black, [w * 0.94, 0.115, 0.13], [0, 0.33, s * l * 0.497])
-    box(shell, white, [0.38, 0.12, 0.028], [0, 0.47, s * (l * 0.5 + 0.015)])
-  }
-  if (short) {
-    box(shell, finish, [w * 0.887, h - belt - 0.05, 0.13], [0, (h + belt) / 2 - 0.06, l * 0.459])
-    box(shell, glass, [w * 0.743, (h - belt) * 0.62, 0.04], [0, (h + belt) / 2, l * 0.46 + 0.068])
-  }
-  if (kind === 'van')
-    box(shell, finish, [w * 0.926, h - belt, 0.61 * l], [0, (h + belt) * 0.5 - 0.045, 0.15 * l])
-  if (taxi) {
-    box(shell, black, [0.61, 0.205, 0.24], [0, h + 0.055, 0])
-    box(shell, finish, [0.53, 0.138, 0.248], [0, h + 0.058, 0])
-    for (const s of [-1, 1]) {
-      box(shell, chrome, [0.094, 0.086, l * 0.78], [s * w * 0.48, 0.4, 0])
-      mesh(shell, new T.SphereGeometry(0.156, 12, 8), white, s * w * 0.328, 0.65, -l * 0.485)
-    }
-  }
-  box(shell, black, [w * 0.43, 0.23, 0.045], [0, belt * 0.61, -l * 0.507])
-  for (const y of [0.54, 0.59, 0.64, 0.69])
-    box(shell, chrome, [w * 0.39, 0.017, 0.06], [0, belt * y, -l * 0.51])
-  for (const side of [-1, 1]) {
-    box(shell, chrome, [0.055, 0.049, 0.23], [side * w * 0.499, belt - 0.17, l * 0.21])
-    box(shell, black, [0.054, 0.078, l * 0.85], [side * w * 0.47, 0.28, 0])
-  }
-  if (livery) {
-    box(shell, black, [w * 0.96, 0.055, 0.26], [0, h * 0.81, l * 0.425])
-    for (const s of [-1, 1]) {
-      box(shell, black, [0.04, h * 0.26, 0.09], [w * 0.31 * s, h * 0.68, l * 0.425])
-      box(shell, white, [0.15, 0.025, l * 0.22], [s * 0.13, h + 0.044, 0])
-    }
-  }
-  bake(shell)
-  const details = shell.children.filter((part) => {
-    const material = (part as T.Mesh).material
-    return material !== finish && material !== glass && material !== lamp
-  })
-  const wheels = new T.InstancedMesh(rim, wheelMaterial, 4)
-  wheels.castShadow = true
-  root.add(wheels)
-  const tire = new T.Object3D()
-  tire.scale.setScalar(bus ? 1.27 : 0.98)
-  const offsets: T.Vector3[] = []
-  for (const s of [-1, 1])
-    for (const a of [-1, 1]) {
-      offsets.push(new T.Vector3(s * (w / 2 - 0.067), bus ? 0.448 : 0.341, l * 0.307 * a))
-    }
-  const shade = mesh(
-    root,
-    new T.CircleGeometry(1, 16),
-    new T.MeshBasicMaterial({ color: 0x15171b, transparent: true, opacity: 0.52, depthWrite: false }),
-    0,
-    0.032,
-    0,
-  )
-  shade.rotation.x = -Math.PI / 2
-  shade.scale.set(w * 0.67, l * 0.605, 1)
-  shade.castShadow = false
-  return {
-    root,
-    update(alpha: number, eye: T.Vector3, high: boolean) {
-      root.position.lerpVectors(c.last, c.position, alpha)
-      root.position.y -= 0.62
-      const slope = (road[wrap(c.index + 1)].p.y - road[wrap(c.index - 1)].p.y) / 4
-      root.rotation.set(
-        slope,
-        T.MathUtils.lerp(c.lastYaw, c.yaw, alpha),
-        road[c.index].bank,
-        'YXZ',
-      )
-      shell.rotation.set(c.pitch, 0, c.lean)
-      lamp.color.setHex(c.braking ? 0xff6443 : 0xba1714)
-      const near = root.position.distanceToSquared(eye) < (high ? 100 : 65) ** 2
-      for (const part of details) part.visible = near
-      if (near || !wheels.boundingSphere) {
-        tire.rotation.x = -c.travel / 0.35
-        for (let i = 0; i < offsets.length; i++) {
-          tire.position.copy(offsets[i])
-          tire.updateMatrix()
-          wheels.setMatrixAt(i, tire.matrix)
-        }
-        wheels.instanceMatrix.needsUpdate = true
-        if (!wheels.boundingSphere) wheels.computeBoundingSphere()
-      }
-    },
   }
 }

@@ -10,7 +10,8 @@ const sizes = {
   compact: [3.83, 1.71, 1.48, 1170],
   sedan: [4.62, 1.83, 1.46, 1510],
   suv: [4.76, 1.93, 1.79, 1860],
-  van: [5.1, 1.98, 2.32, 2150],
+  auto: [2.69, 1.32, 1.76, 640],
+  truck: [5.1, 1.98, 2.32, 2150],
   bus: [8.35, 2.39, 3.01, 4900],
 }
 type Kind = keyof typeof sizes
@@ -19,14 +20,14 @@ const fleet: Kind[] = [
   'compact',
   'sedan',
   'suv',
-  'van',
+  'truck',
   'taxi',
   'bus',
   'compact',
   'sedan',
   'suv',
   'taxi',
-  'van',
+  'auto',
 ]
 const grid = [35, 81, 128, 346, 401, 459, 522, 573, 803, 875, 952, 1034]
 const lanes = [1, 5, 4, 0, 4, 1, 5, 0, 4, 0, 5, 1]
@@ -62,6 +63,7 @@ export class Motorist {
   expected = new Vector3()
   speed = 0
   braking = false
+  steering = 0
   stunned = 0
   lean = 0
   pitch = 0
@@ -100,7 +102,7 @@ export class Motorist {
     this.body.setRotation({ x: 0, y: Math.sin(this.yaw / 2), z: 0, w: Math.cos(this.yaw / 2) }, true)
     this.body.setLinvel({ x: r.f.x * this.speed, y: 0, z: r.f.z * this.speed }, true)
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
-    this.stunned = this.lean = this.pitch = this.travel = 0
+    this.stunned = this.steering = this.lean = this.pitch = this.travel = 0
     this.passed = this.near = this.braking = false
     this.laneClock = 0
     this.previousGap = Infinity
@@ -196,6 +198,8 @@ export class Motorist {
       v.z + (r.f.z * acceleration + r.right.z * lateral) * dt,
     )
     this.body.setLinvel(this.expected, true)
+    const turn = (-lateral * this.length * 0.62) / Math.max(40, forward ** 2)
+    this.steering = damp(this.steering, clamp(turn, -0.48, 0.48), 10, dt)
     this.pitch = damp(this.pitch, acceleration * 0.005, 7, dt)
     this.lean = damp(this.lean, lateral * 0.004, 6, dt)
     this.stunned = Math.max(0, this.stunned - dt)

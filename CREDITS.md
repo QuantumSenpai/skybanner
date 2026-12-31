@@ -1,11 +1,13 @@
 # SkyBanner credits
 
-The game, Kolkata scenery, signs, poster, vehicles, rival liveries, drones, synthesized nitro effects and visual effects are original procedural work under the [project MIT license](LICENSE). Sky FM was created for SkyBanner with OpenAI Sound and looped locally with FFmpeg. See [the shipped notices](public/licenses.txt) for license text, original asset links, authors and edits.
+The game, Kolkata scenery, signs, poster, vehicles, rival liveries, drones, synthesized nitro effects and visual effects are original project work under the [project MIT license](LICENSE). Sky FM was created for SkyBanner with OpenAI Sound and looped locally with FFmpeg. See [the shipped notices](public/licenses.txt) for license text, original asset links, authors and edits.
+
+The eleven unbranded [traffic and rival models](ASSET_MANIFEST.md) are original SkyBanner work under MIT. Wheel meshes were authored with Blender. The bodies use custom 3D geometry processed offline with glTF Transform and Meshopt. No external vehicle artwork was used.
 
 ## Runtime code and type
 
 - [Three.js](https://github.com/mrdoob/three.js) and its geometry utilities — MIT.
-- [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine — MIT. The Three.js distribution supplies the simplifier module used to index generated car parts.
+- [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine — MIT. The Three.js distribution supplies the geometry simplifier and the Meshopt decoder for the vehicle GLBs.
 - [ktx-parse](https://github.com/donmccurdy/ktx-parse) by Don McCurdy — MIT. The Three.js distribution supplies the KTX2 reader.
 - [Rapier 3D](https://github.com/dimforge/rapier.js) — Apache 2.0.
 - [Barlow and Barlow Condensed](https://github.com/jpt/barlow) via Fontsource — SIL OFL 1.1.
