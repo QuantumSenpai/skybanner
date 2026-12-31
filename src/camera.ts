@@ -12,6 +12,7 @@ export const cameraTune = {
   boostFov: 95,
 }
 export class Chase {
+  bridgeIntro = false
   camera = new T.PerspectiveCamera(51, 1, 0.08, 750)
   mode = 0
   cinema = false
@@ -67,6 +68,14 @@ export class Chase {
         180) /
       Math.PI
     cam.updateProjectionMatrix()
+    this.bridgeIntro = !menu && ready > 130
+    if (this.bridgeIntro) {
+      cam.position.lerpVectors(road[1026].p, road[1034].p, (181 - ready) / 51)
+      cam.position.y += 4.3
+      const target = road[1080].p
+      cam.lookAt(target.x, target.y + 6, target.z)
+      return
+    }
     if (menu) {
       const portrait = aspect < 1
       const angle = portrait ? -0.42 + 0.09 * Math.sin(clock * 0.23) : -0.73 + 0.21 * Math.sin(clock * 0.23)
@@ -118,8 +127,8 @@ export class Chase {
     const eye = offsetAt(cam.position, section)
     const bound = road[section].barrier - 0.38
     cam.position.addScaledVector(road[section].right, T.MathUtils.clamp(eye, -bound, bound) - eye)
-    if (ready > 0) {
-      const t = T.MathUtils.smoothstep(ready, 48, 180)
+    if (ready > 61) {
+      const t = T.MathUtils.smoothstep(ready, 61, 130)
       const orbit = -1.34 * t
       const radius = dist - 1.31 * t
       cam.position.x = p.x + Math.sin(this.heading + orbit) * radius
@@ -133,7 +142,7 @@ export class Chase {
   }
   finish(root: T.Group, seconds: number, side: number) {
     const cam = this.camera
-    const u = T.MathUtils.smootherstep(seconds, 0, 3.65)
+    const u = T.MathUtils.smootherstep(seconds, 0, 3.2)
     const angle = root.rotation.y + side * (0.32 + 2.11 * u)
     const distance = 6.14 - 0.73 * Math.sin(u * Math.PI)
     cam.position.set(
@@ -142,6 +151,9 @@ export class Chase {
       root.position.z + distance * Math.cos(angle),
     )
     cam.lookAt(root.position.x, root.position.y + 0.63, root.position.z)
+    // Leave space for the time and results on the left as the car coasts to a stop.
+    if (cam.aspect > 1.14)
+      cam.setViewOffset(cam.aspect, 1, -0.135 * cam.aspect * u, 0, cam.aspect, 1)
     cam.fov = T.MathUtils.radToDeg(
       2 * Math.atan((Math.tan(T.MathUtils.degToRad((41 - 4 * u) / 2)) * 1.73) / cam.aspect),
     )

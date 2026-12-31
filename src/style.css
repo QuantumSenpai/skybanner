@@ -126,7 +126,7 @@ button:focus-visible {
 }
 #restart {
   display: none;
-  margin-top: 1em;
+  margin-top: 0;
   background: transparent;
   border: 1px solid;
   color: white;
@@ -410,7 +410,8 @@ footer {
   display: none !important;
 }
 body:not([data-mode='start']) #studio,
-body:not([data-mode='finished']) #recap {
+body:not([data-mode='finished'], [data-mode='paused']) #recap,
+[data-mode='paused'] #resultQR {
   display: none;
 }
 button:disabled {
@@ -493,7 +494,7 @@ button:focus-visible {
 }
 #total {
   font: var(--display);
-  font-size: clamp(29px, 4vw, 78px);
+  font-size: clamp(24px, 3vw, 56px);
   color: var(--gold);
   text-transform: uppercase;
   margin-top: 0.24em;
@@ -660,14 +661,6 @@ button:focus-visible {
 
 #note {
   color: #dae2e9;
-}
-@media (min-aspect-ratio: 1/1) and (min-height: 580px) {
-  #qr {
-    position: absolute;
-    inset: auto auto -1.6vh min(33vw, 57vh);
-    height: clamp(80px, 13vh, 190px);
-    padding: 0.46em;
-  }
 }
 @media (max-height: 570px), (max-width: 540px) {
   #goal {
@@ -1375,4 +1368,93 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
 }
 #loading button {
   margin-top: 1rem;
+}
+
+.events,
+#ambient {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.events {
+  margin-bottom: 1.25vh;
+  color: var(--gold);
+  font-size: clamp(12px, 1vw, 17px);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+#event {
+  font: var(--display);
+  font-size: clamp(18px, 1.6vw, 30px);
+  color: white;
+  background: #0b182ce8;
+  border: 1px solid #ffffff70;
+  border-left: 3px solid var(--gold);
+  padding: 0.3em 1em 0.3em 0.55em;
+  cursor: pointer;
+}
+#event:focus-visible,
+#ambient input:focus-visible {
+  outline: 3px solid #4ce5ff;
+}
+#ambient {
+  color: white;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+#ambient input {
+  accent-color: var(--gold);
+  width: 1.2em;
+  height: 1.2em;
+}
+#light:disabled {
+  opacity: 1;
+  color: #97eaff;
+  cursor: default;
+}
+#goal {
+  white-space: pre-line;
+}
+#stats:not(:empty) {
+  margin-top: 1em;
+  font-size: clamp(14px, 1.32vw, 23px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+}
+#timerLabel {
+  text-transform: uppercase;
+}
+#delta:not(:empty) {
+  margin-top: 0.5em;
+  font: 600 clamp(12px, 1vw, 17px) Barlow, sans-serif;
+  color: #97eaff;
+}
+@media (orientation: landscape) and (max-height: 700px) {
+  [data-mode='start'] h1,
+  [data-mode='finished'] h1,
+  [data-mode='paused'] h1 {
+    font-size: min(9vw, 13vh);
+  }
+  #studio, .launchRow {
+    margin-top: 1.7vh;
+  }
+  #goal {
+    margin-bottom: 1.7vh;
+  }
+  #result {
+    font-size: min(5vw, 8vh);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #menu {
+    top: 32%;
+    max-width: 90%;
+  }
+  #recap {
+    top: 69%;
+  }
+  .events {
+    gap: 0.32em;
+  }
 }

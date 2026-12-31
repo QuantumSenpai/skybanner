@@ -20,7 +20,7 @@ The Leafy Grass KTX2 was made from the bundled JPEG with [Pillow](https://github
 
 ## Sound effects
 
-- [muted.io Performance Cars](https://muted.io/performance-cars/) — CC0. Pass, rev, pop and exhaust edits.
+- Engine revs use the existing engine loops. Exhaust, pass, boost and pop accents use original Web Audio synthesis.
 - [domasx2 engine loops](https://opengameart.org/content/racing-car-engine-sound-loops) and [looneybits engine start](https://opengameart.org/content/car-engine-start-01) — CC0.
 - [Car Tire Squeal Skid Loop](https://opengameart.org/content/car-tire-squeal-skid-loop) by qubodup — [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), downmixed and resampled.
 - [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) — CC0. Metal and glass impacts converted to mono WAV.

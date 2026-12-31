@@ -9,7 +9,9 @@
   <a href="#under-the-hood"><b>DEVELOPMENT</b></a>
 </p>
 
-**Skybanner** is a browser racing game set on a fictional Kolkata street circuit. You have one lap to clear eight checkpoints on six one-way lanes. Drift through a bend or slip past a taxi and the next set of billboards lights up with your artwork.
+**SkyBanner** is a keyboard racing game on a fictional 4.52 km Kolkata street circuit. Six one-way lanes weave past yellow taxis, trams, Bengali shop signs and riverfront cranes before crossing the Howrah Bridge trusses. Slip past a taxi or finish a clean drift to put your own banner on the next stretch of road.
+
+The screenshots below show earlier builds. The current menu adds a mode selector.
 
 ![The gold Astra R approaching the steel towers of Howrah Bridge at sunset](docs/howrah.jpg)
 
@@ -18,10 +20,9 @@
 Use **Node.js 26**, npm and a desktop browser with WebGL 2.
 
 ```sh
-git clone https://github.com/QuantumSenpai/skybanner.git
-cd skybanner
+# From the project root, install only on a fresh checkout.
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
 Open the local URL printed by Vite, usually [localhost:5173](http://localhost:5173/). Choose **Start race** to run the default Kolkata poster, or open **Garage** to pick the Astra R, Kairo 6 or Vandal 8. Drag to rotate the car, choose a paint colour and type your number plate.
@@ -30,6 +31,18 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
   <img src="docs/garage.jpg" width="49%" alt="The Kairo 6 in the garage with the paint and plate controls" />
   <img src="docs/flyby.jpg" width="49%" alt="A SkyDrone carries the Kolkata banner over the bridge during a two-link streak" />
 </p>
+
+## Choose a mode
+
+| Mode | Goal |
+| --- | --- |
+| **Circuit Race** | Beat three rivals through eight checkpoints. City takeover is a separate score. |
+| City Cruise | Drive as many circuits as you like. Toggle traffic before starting. No countdown, rivals or race clock. |
+| Time Attack | Run one solo lap on an empty road. Compare your cumulative time at each gate with your best for this car and weather. Manual or automatic recovery invalidates the attempt. |
+| Kolkata Takeover | Claim ten zones. Clean landings also count here. Keep driving past the line until the city reaches 100%. |
+| Monsoon Run | Race the full field in locked Monsoon Fury with wet grip and reduced visibility. |
+
+Choose a car, paint, plate, weather and graphics quality on the grid. Use Tab to move through controls, arrow keys to change the mode, and Enter to activate buttons. The timed modes use simulation time from green. Enter skips the opening camera sequence. Replays and reduced motion shorten the countdown.
 
 ## Take over the city
 
@@ -59,9 +72,17 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 | <kbd>M</kbd> / <kbd>Esc</kbd> | Open the circuit map / pause or resume |
 | <kbd>Enter</kbd> | Shorten the countdown or skip the finish shot |
 
+Escape closes the map or garage, pauses driving, resumes a paused run or returns from results. The pause screen offers **Restart** and **Main menu**. Switching away during play pauses the game.
+
+## Privacy and limits
+
+Images and plate text remain in the current page and clear on reload. No accounts, analytics, upload service or external runtime assets. The only persistent game data is the fastest valid Time Attack split set for each car and weather in browser local storage. Clearing site data removes it. Different ports have separate records. A blocked store still allows play.
+
+Desktop keyboard and WebGL 2 required. No touch driving, online leaderboard or ghost. Scanning a dense QR from video depends on size and compression. Use the larger results preview. See [known limitations](KNOWN_ISSUES.md).
+
 ## Submission and judge walkthrough
 
-Use the local Stage 2 checkout for this build. Run `npm test` followed by `npm run build`. Serve the contents of `dist/` at the HTTP or HTTPS site root, keeping the folder structure and `licenses.txt`. Use JS compression and serve GLB files as `model/gltf-binary`. No backend or remote game assets are needed. Opening the HTML directly from disk will not work.
+Run `npm test` followed by `npm run build`. Serve the contents of `dist/` at the HTTP or HTTPS site root, keeping the folder structure and `licenses.txt`. Use JS compression and serve GLB files as `model/gltf-binary`. No backend or remote game assets are needed. Opening the HTML directly from disk will not work.
 
 1. Start in Afternoon on High. Show the paint, plate and rotating view in Garage. Use the default Kolkata artwork or select a local 2:1 image.
 2. Start the race and press W on the final pulse. Show the rivals, yellow taxis and the tram to the left. Keep space for a pass and watch the position beside the clock.
@@ -71,12 +92,14 @@ Use the local Stage 2 checkout for this build. Run `npm test` followed by `npm r
 
 ## Under the hood
 
-[Three.js](src/world.ts) renders the city. [Rapier](src/drive.ts) runs the driving simulation at 60 Hz. The [road geometry](src/circuit.ts) also supplies the points for the animated circuit above.
+TypeScript and Vite build the game. Web Audio mixes the local effects. [Three.js](src/world.ts) renders the city. [Rapier](src/drive.ts) runs the driving simulation at 60 Hz. The [road geometry](src/circuit.ts) also supplies the points for the animated circuit above.
 
 | Command | Purpose |
 | :--- | :--- |
-| `npm test` | Run all nine suites, including road, recovery, traffic, handling and race checks |
+| `npm test` | Run all ten sequential suites, including road, recovery, traffic, handling and race checks |
 | `npm run build` | Type-check the project and build the static game in `dist/` |
 | `node_modules/.bin/vite preview --host 127.0.0.1` | Serve the production build locally |
+
+The original game and vehicle models are MIT licensed. Poly Haven provides the surfaces and sky images. Sound credits include domasx2, looneybits, qubodup, Kenney and OpenAI Sound. Preserve [the bundled notices](public/licenses.txt).
 
 [Engineering notes](HANDOVER.md) · [MIT license](LICENSE) · [Art, sound and dependency credits](CREDITS.md)

@@ -131,6 +131,7 @@ export function garage(car: Car, race: T.Scene, camera: T.PerspectiveCamera) {
   apply()
   function open() {
     dialog.showModal()
+    fleet.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus()
     stage.add(car.root)
     car.sampled = -999
     angle = target = -36
@@ -139,6 +140,7 @@ export function garage(car: Car, race: T.Scene, camera: T.PerspectiveCamera) {
   dialog.querySelector('button#done')!.addEventListener('click', () => dialog.close())
   dialog.onclose = () => {
     race.add(car.root)
+    opener.focus({ preventScroll: true })
     car.sampled = -999
   }
   return {

@@ -153,6 +153,7 @@ export class Motorist {
       cars.every(
         (other) =>
           other === this ||
+          !other.body.isEnabled() ||
           Math.abs(gap(other.index, this.index)) > 38 ||
           (other.lane !== adjacent &&
             Math.abs(offsetAt(other.position, other.index) - r.lanes[adjacent]) > 3),
@@ -166,8 +167,11 @@ export class Motorist {
     this.braking = acceleration < -1 || this.stunned > 0.4
     const curvature = bend[this.index] / (1 - bend[this.index] * offset)
     const grip = this.stunned ? 16 : 7
-    const lateral =
-      clamp((r.lanes[this.lane] - offset) * 5 - side * 4.5 + curvature * forward ** 2, -grip, grip)
+    const lateral = clamp(
+      (r.lanes[this.lane] - offset) * 5 - side * 4.5 + curvature * forward ** 2,
+      -grip,
+      grip,
+    )
     this.follow(offset, forward, side, acceleration, lateral, v)
   }
   protected follow(
@@ -215,7 +219,7 @@ export class Motorist {
     this.yaw = 2 * Math.atan2(q.y, q.w)
     if (Math.abs(this.yaw - this.lastYaw) > Math.PI) this.lastYaw += Math.sign(this.yaw) * 2 * Math.PI
     this.speed = Math.hypot(v.x, v.z)
-    this.travel += this.speed * dt
+    this.travel -= (v.x * Math.sin(this.yaw) + v.z * Math.cos(this.yaw)) * dt
     const dx = v.x - this.expected.x,
       dz = v.z - this.expected.z
     const impact = Math.hypot(dx, dz)
@@ -274,8 +278,10 @@ export class Traffic {
     this.cars = fleet.map((_, i) => new Motorist(world, i))
     this.reset()
   }
-  reset() {
+  reset(enabled = true) {
     this.cars.forEach((car, i) => {
+      car.body.setEnabled(enabled)
+      if (!enabled) return
       car.lane = lanes[i]
       car.place(grid[i])
     })
@@ -305,7 +311,10 @@ export class Traffic {
     for (let n = 430; n < 960; n += 13) {
       const i = wrap(d.index + n)
       if (inLanding(i) || nextLaunch[i] < 250 || this.visible(road[i].p, d, camera)) continue
-      if (d.field.some((other) => other !== car && Math.abs(gap(other.index, i)) < 76)) continue
+      if (
+        d.field.some((other) => other !== car && other.body.isEnabled() && Math.abs(gap(other.index, i)) < 76)
+      )
+        continue
       car.place(i)
       break
     }

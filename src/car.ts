@@ -645,6 +645,7 @@ export class Car {
   body = new T.Group()
   private shells = [hypercar()]
   model = 0
+  private plateText = ''
   private plate = new T.CanvasTexture(document.createElement('canvas'))
   configure(id: number, color: string, label: string) {
     this.model = id
@@ -654,6 +655,8 @@ export class Car {
     this.wing.visible = id !== 2
     for (const panel of this.panels) panel.visible = !id
     paint.color.set(color)
+    if (this.plateText === (label || 'SKYBANNER')) return
+    this.plateText = label || 'SKYBANNER'
     const c = this.plate.image.getContext('2d')!
     c.fillStyle = '#eff0de'
     c.fillRect(0, 0, 512, 128)
@@ -665,7 +668,7 @@ export class Car {
     c.fillText('IND', 27, 93)
     c.fillStyle = '#14181c'
     c.font = '900 84px sans-serif'
-    c.fillText(label || 'SKYBANNER', 281, 94, 421)
+    c.fillText(this.plateText, 281, 94, 421)
     this.plate.needsUpdate = true
   }
   wing = new T.Group()
@@ -747,17 +750,15 @@ export class Car {
       box(this.wing, carbon, [0.041, 0.331, 0.084], [s * 0.501, -0.18, -0.023]).rotation.x = -0.32
       this.panels.push(box(this.body, carbon, [0.166, 0.034, 0.46], [s * 0.684, 0.886, 1.57]))
     }
+    const caliper = metal(0xc42914)
     for (let i = 0; i < 4; i++) {
+      const hub = new T.Group()
       const tire = w.clone()
-      this.root.add(tire)
+      this.root.add(hub)
+      hub.add(tire)
       this.wheels.push(tire)
       const side = i % 2 ? 1 : -1
-      box(
-        this.root,
-        metal(0xc42914),
-        [0.041, 0.18, 0.084],
-        [side * 0.932, 0.376, ((i < 2 ? -1 : 1) * tune.wheelbase) / 2 + 0.117],
-      )
+      box(hub, caliper, [0.02, 0.18, 0.084], [side * 0.105, 0.019, 0.117])
     }
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 128
@@ -832,13 +833,13 @@ export class Car {
       const w = this.wheels[i],
         x = ((i % 2) - 0.5) * tune.track,
         z = (i < 2 ? -0.5 : 0.5) * tune.wheelbase
-      w.position.set(
+      const hub = w.parent!
+      hub.position.set(
         x,
         tune.radius + T.MathUtils.clamp(d.suspension[i] - x * d.bank + z * d.grade, -0.06, 0.045),
         z,
       )
-      w.rotation.order = 'YXZ'
-      w.rotation.y = i < 2 ? d.steerAngle : 0
+      hub.rotation.y = i < 2 ? d.steerAngle : 0
       w.rotation.x = -d.travel / tune.radius
     }
   }

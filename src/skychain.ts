@@ -30,6 +30,9 @@ export class SkyChain {
     if (e === 'driftCancel') this.rewards = 0
   }
 
+  landing() {
+    this.rewards++
+  }
   recover() {
     this.combo = this.expires = this.rewards = this.until = 0
     this.contact = this.collision = false
@@ -53,7 +56,7 @@ export class SkyChain {
         sites.find((s) => s.index >= index + 4 && !this.lit.has(s.zone)) ??
         sites.find((s) => !this.lit.has(s.zone))
       if (next) this.lit.add(next.zone)
-      if (this.combo === 2 || this.combo === 4) this.queue.push(this.combo)
+      if ((this.combo === 2 || this.combo === 4) && this.queue.length < 2) this.queue.push(this.combo)
       this.message =
         this.combo === 4
           ? 'HERO FLYBY'

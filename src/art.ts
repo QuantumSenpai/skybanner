@@ -101,7 +101,7 @@ export function artwork(changed: () => void) {
         if (request !== version) return
         const { width: w, height: h } = canvas
         if (img) {
-          const scale = Math.min(w / img.width, h / img.height)
+          const scale = Math.min(w / img.width, h / img.height) * (id === 'qr' ? 0.72 : 1)
           const x = img.width * scale,
             y = img.height * scale
           ctx.fillStyle = id === 'qr' ? 'white' : '#e1e4e7'
@@ -111,8 +111,7 @@ export function artwork(changed: () => void) {
         } else if (id === 'art') poster(ctx)
         else ctx.clearRect(0, 0, w, h)
         if (id === 'art') {
-          material.map!.dispose()
-          material.map = texture()
+          material.map!.needsUpdate = true
           changed()
         } else {
           canvas.hidden = !img

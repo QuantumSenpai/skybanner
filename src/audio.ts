@@ -2,14 +2,11 @@ import type { Traffic } from './traffic.ts'
 import { wetRoad } from './weather.ts'
 import type { Drive } from './drive.ts'
 
-const startup = ['engine0.wav', 'start.mp3', 'rev.mp3']
+const startup = ['engine0.wav', 'start.mp3']
 const files = [
   'engine2.wav',
   'engine5.wav',
-  'exhaust.wav',
   'skid.wav',
-  'pass.mp3',
-  'pop.mp3',
   'metal_heavy_002.wav',
   'metal_heavy_004.wav',
   'metal_light_002.wav',
@@ -32,7 +29,15 @@ export function createSound() {
   const master = ctx.createGain()
   master.gain.value = 0
   master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
-  const transients = new Set<AudioBufferSourceNode>()
+  const transients = new Set<AudioScheduledSourceNode>()
+  function track(src: AudioScheduledSourceNode) {
+    transients.add(src)
+    src.onended = () => transients.delete(src)
+  }
+  function stopTransients() {
+    for (const src of transients) src.stop()
+    transients.clear()
+  }
   function play(name: string, gain: number, rate = 1, delay = 0, output: AudioNode = master) {
     const buffer = samples.get(name)
     if (!buffer) return
@@ -42,8 +47,7 @@ export function createSound() {
     src.playbackRate.value = rate
     volume.gain.value = gain
     src.connect(volume).connect(output)
-    transients.add(src)
-    src.onended = () => transients.delete(src)
+    track(src)
     src.start(ctx.currentTime + delay)
   }
   function loop(name: string) {
@@ -68,7 +72,6 @@ export function createSound() {
   const idle = loop('engine0'),
     mid = loop('engine2'),
     high = loop('engine5'),
-    exhaust = loop('exhaust'),
     skid = loop('skid')
   let pitch = 1
   function engine(rpm: number, gas: number, shift: number) {
@@ -80,7 +83,7 @@ export function createSound() {
     idle(hz / 43, low * load)
     mid(hz / 64, (1 - low - top) * load)
     high(hz / 76, top * load)
-    exhaust((0.37 + 0.98 * t) * pitch, load * t * (0.38 + gas * 1.2))
+    exhaust(hz * 0.5, load * t * (0.045 + gas * 0.1))
   }
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const data = noise.getChannelData(0)
@@ -117,7 +120,8 @@ export function createSound() {
   const rain = voice(false, 'lowpass', 0.2),
     pass = voice(false, 'bandpass', 1, pan),
     rotor = voice(true, 'lowpass', 0.5)
-  const air = voice(false, 'lowpass', 0.5)
+  const air = voice(false, 'lowpass', 0.5),
+    exhaust = voice(true, 'lowpass', 0.5)
   let stage = 0,
     hit = 0,
     shift = 0,
@@ -141,6 +145,7 @@ export function createSound() {
     v.gain.exponentialRampToValueAtTime(level, start + 0.012)
     v.gain.exponentialRampToValueAtTime(0.001, start + duration)
     src.connect(filter).connect(v).connect(master)
+    track(src)
     src.start()
     src.stop(start + duration)
   }
@@ -149,9 +154,11 @@ export function createSound() {
       pitch = timbre
       return ctx.resume()
     },
+    skipIntro: stopTransients,
     reset() {
-      for (const src of transients) src.stop()
-      transients.clear()
+      stopTransients()
+      engine(980, 0, 0)
+      skid(1, 0)
       stage = shift = gas = hit = 0
       thunder = -1
       wind(200, 0)
@@ -176,7 +183,7 @@ export function createSound() {
       scrape(300, 0)
       flyby(400, 0)
       pass(300, 0)
-      play('pass', 0.96, pitch)
+      pulse(2450, 180, 1.25, 0.53, true)
       master.gain.setTargetAtTime(0, ctx.currentTime + 1.75, 0.32)
     },
     mute() {
@@ -188,17 +195,24 @@ export function createSound() {
       master.gain.setTargetAtTime(0.37, ctx.currentTime, 0.01)
       if (n === 180) {
         play('start', 1.4)
-        play('rev', 1.06, pitch, 0.88)
       }
       if (n % 60 === 0) pulse(n ? 490 : 970, n ? 466 : 1150, n ? 0.22 : 0.46, 0.19)
-      engine(980, 0, 0)
+      const rev = Math.max(0, 1 - Math.abs(n - 97) / 36)
+      engine(980 + rev * 3300, rev * 0.65, 0)
       skid(1, 0)
     },
     burst() {
-      play('pass', 0.64, 1.35)
+      pulse(105, 42, 0.36, 0.26)
       pulse(160, 4300, 0.76, 0.24, true)
     },
-    step(d: Drive, flight: number, phase: number, light: number, traffic: Traffic, streak: number) {
+    step(
+      d: Drive,
+      flight: number,
+      phase: number,
+      light: number,
+      traffic: Traffic | undefined,
+      streak: number,
+    ) {
       const wet = wetRoad(light),
         storm = light === 4
       const stormTick = d.ticks % 822
@@ -207,7 +221,7 @@ export function createSound() {
       if (streak) pulse(410 + streak * 45, 620 + streak * 58, 0.21, 0.13)
       if (d.shift > shift) {
         play('metal_heavy_004', 0.15, 0.57)
-        if (gas > 0.7) play('pop', 0.18, 1.08 * pitch)
+        if (gas > 0.7) pulse(1700, 125, 0.09, 0.24, true)
       }
       if (d.shock) {
         const impact = ctx.createStereoPanner()
@@ -226,7 +240,7 @@ export function createSound() {
       if (d.landing > 3) play('metal_heavy_004', Math.min(1, d.landing / 10), 0.47)
       if (gas > 0.72 && d.throttle < gas && d.speed > 22) {
         pulse(1600, 140, 0.21, 0.36, true)
-        play('pop', 0.31, 0.85 * pitch)
+        pulse(124, 48, 0.12, 0.23)
       }
       shift = d.shift
       gas = d.throttle
@@ -244,15 +258,16 @@ export function createSound() {
       air(d.index < 960 ? 580 : 192, d.index > 400 && d.index < 1400 ? 0.115 : 0)
       let distance = 25,
         side = 0
-      for (const c of traffic.cars) {
-        const x = c.position.x - d.position.x,
-          z = c.position.z - d.position.z
-        const r = Math.hypot(x, z)
-        if (r < distance) {
-          distance = r
-          side = x * Math.cos(d.yaw) - z * Math.sin(d.yaw)
+      if (traffic)
+        for (const c of traffic.cars) {
+          const x = c.position.x - d.position.x,
+            z = c.position.z - d.position.z
+          const r = Math.hypot(x, z)
+          if (r < distance) {
+            distance = r
+            side = x * Math.cos(d.yaw) - z * Math.sin(d.yaw)
+          }
         }
-      }
       pan.pan.setTargetAtTime(Math.tanh(side * 0.35), ctx.currentTime, 0.078)
       pass(890 - distance * 21, (1 - distance / 25) * 0.235)
       flyby(840 - 595 * phase, flight ? (flight === 4 ? 0.54 : 0.32) * Math.sin(phase * Math.PI) ** 4 : 0)

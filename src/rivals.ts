@@ -1,6 +1,6 @@
 import type R from '@dimforge/rapier3d-compat'
-import { MathUtils, type Vector3 } from 'three'
-import { count, offsetAt, road, wrap } from './circuit.ts'
+import { MathUtils } from 'three'
+import { count, crossing, offsetAt, road, wrap } from './circuit.ts'
 import type { Drive } from './drive.ts'
 import { gap, Motorist, type Traffic } from './traffic.ts'
 
@@ -8,14 +8,6 @@ const { clamp } = MathUtils
 function metres(c: Drive | Rival) {
   const r = road[c.index]
   return c.progress * 2 + (c.position.x - r.p.x) * r.f.x + (c.position.z - r.p.z) * r.f.z
-}
-
-const seam = road[0].p.clone().lerp(road[count - 1].p, 0.5)
-const normal = road[0].p.clone().sub(road[count - 1].p)
-function crossing(from: Vector3, to: Vector3, tick: number) {
-  const start = (from.x - seam.x) * normal.x + (from.z - seam.z) * normal.z
-  const end = (to.x - seam.x) * normal.x + (to.z - seam.z) * normal.z
-  return tick - 1 + clamp(-start / (end - start), 0, 1)
 }
 
 const paint = [0xff365b, 0x12cfee, 0xad67ff]
@@ -47,7 +39,7 @@ class Rival extends Motorist {
     this.body.setEnabled(true)
     this.place(this.grid, true)
   }
-  race(d: Drive, cars: (Motorist | Drive)[]) {
+  race(d: Drive, cars: (Motorist | Drive)[], surface = 1) {
     if (this.finished && this.position.distanceToSquared(d.position) > 350 ** 2) {
       this.body.setEnabled(false)
       return
@@ -61,7 +53,7 @@ class Rival extends Motorist {
     let target = this.pace * pace
     for (let n = 0; n <= 72; n += 4) {
       const bend = Math.abs(road[wrap(this.index + n)].curve)
-      target = Math.min(target, Math.sqrt(14 * (1 / bend - 3.2) + 40 * n))
+      target = Math.min(target, Math.sqrt(surface * (14 * (1 / bend - 3.2) + 40 * n)))
     }
     const apex = road[wrap(this.index + 9)].curve
     const entry = road[wrap(this.index + 32)].curve
@@ -99,9 +91,9 @@ class Rival extends Motorist {
         target = Math.min(target, Math.max(0, other.speed + (room - 4) * 0.8))
     }
     const strength = clamp(1 - this.stunned, 0.08, 1)
-    const acceleration = clamp((target - forward) * 3, -14, (7.4 - forward * 0.055) * pace) * strength
+    const acceleration = clamp((target - forward) * 3, -14 * surface, (7.4 - forward * 0.055) * pace) * strength
     const turn = r.curve / (1 - r.curve * offset)
-    const grip = Math.min(16, 0.036 * forward ** 2)
+    const grip = Math.min(16 * surface, 0.036 * forward ** 2)
     const lateral = clamp((line - offset) * 9 - side * 5.6 + turn * forward ** 2, -grip, grip) * strength
     this.braking = acceleration < -1
     this.follow(offset, forward, side, acceleration, lateral, v)
@@ -120,14 +112,17 @@ export class Rivals {
     d.field = [...traffic.cars, ...this.cars]
     this.field = [...d.field, d]
   }
-  reset() {
+  reset(enabled = true) {
     this.rank = 4
     this.passUntil = this.placesGained = 0
     this.finishTick = Infinity
-    for (const car of this.cars) car.reset()
+    for (const car of this.cars) {
+      if (enabled) car.reset()
+      else car.body.setEnabled(false)
+    }
   }
-  before(d: Drive) {
-    for (const car of this.cars) if (car.body.isEnabled()) car.race(d, this.field)
+  before(d: Drive, surface = 1) {
+    for (const car of this.cars) if (car.body.isEnabled()) car.race(d, this.field, surface)
   }
   after(d: Drive) {
     if (this.finishTick < Infinity) return

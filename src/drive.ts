@@ -176,6 +176,7 @@ export class Drive {
   nextGate = 0
   ticks = 0
   finished = false
+  continuous = false
   constructor() {
     this.world.timestep = dt
     this.world.createCollider(
@@ -223,7 +224,8 @@ export class Drive {
     }
     this.restart()
   }
-  restart() {
+  restart(continuous = false) {
+    this.continuous = continuous
     this.skills = new Skills()
     this.travel = this.nextGate = this.ticks = this.index = 0
     this.finished = false
@@ -634,7 +636,9 @@ export class Drive {
     }
     const distance = wrap(gates[this.nextGate] - before)
     if (advance < count / 2 && distance > 0 && distance <= advance) {
-      this.finished = ++this.nextGate === gates.length
+      this.nextGate++
+      if (this.continuous && this.nextGate === gates.length) this.nextGate = 0
+      this.finished = this.nextGate === gates.length
       if (this.finished) {
         this.endDrift('driftComplete')
         this.nitro(false)

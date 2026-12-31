@@ -1,3 +1,13 @@
+# Final candidate · 31 December 2026 IST
+
+No issues were entered in the playtest form. The following priorities come from project evidence and code review.
+
+- **P0** No confirmed crash, missing production file, broken gate or privacy failure in the checks run. Browser startup and deployment still need manual confirmation. Four sound edits with unresolved preview provenance are excluded from both packages.
+- **P1** The QR thumbnail now stays in its own button, and generated QR previews include white space. The selected sky waits for its image before replacing the last one. Verify laptop layouts, QR scanning, cold weather changes, vehicle contact, LOD transitions, the opening cut, wet balance and the revised audio mix manually. First-use shader costs and sustained performance remain unmeasured on this candidate.
+- **P2** No ghost. Local times depend on browser storage and are specific to the current origin, car and weather. Reduced motion skips the main camera sequence. Traffic interiors, contact shadows and reflections remain approximate. Single-use rewards reset on restart. Desktop keyboard only.
+
+Earlier issue entries below are historical. The previous QR layout and black-sky reports have code fixes pending visual confirmation. Earlier peak readings for the excluded recordings no longer describe the candidate.
+
 # Stage 2 follow-up · 31 December 2026 IST
 
 - Medium · A cold load at 20 Mbps on loopback had little margin under five seconds. Host all files at the site root with compression for JS. Check the actual host before a timed demo. The first load on the final shader-only revision and real hosting latency are NOT MEASURED.

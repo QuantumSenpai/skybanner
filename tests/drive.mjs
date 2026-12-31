@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
+import { Run } from '../src/run.ts'
 import { Drive, tune, dt } from '../src/drive.ts'
 import { road, wrap, offsetAt } from '../src/circuit.ts'
 
@@ -29,6 +30,9 @@ for (let i = 0; i < 100; i++) d.step(true, false, 0)
 assert.ok(d.index < 20 && d.nextGate === 0 && !d.finished, 'finish shortcut')
 
 d.restart()
+Object.defineProperty(globalThis, 'localStorage', { value: undefined })
+const solo = new Run('attack', false, 0, 0)
+d.onRecover = () => solo.recover()
 let air = 0,
   landing = 0
 let input = 0,
@@ -53,6 +57,7 @@ for (let j = 0; j < 10800 && !d.finished; j++) {
   // A test driver tapping the same digital inputs as a keyboard player.
   if (j % 6 === 0) input = Math.abs(steering) > 0.35 ? Math.sign(steering) : 0
   d.step(d.speed < limit, d.speed > limit + 1, input)
+  solo.step(d)
   if (Math.abs(x) > r.half + 1) impacts++
   worst = Math.max(worst, Math.abs(x))
   peak = Math.max(peak, d.speed * 3.6)
@@ -63,6 +68,10 @@ for (let j = 0; j < 10800 && !d.finished; j++) {
 }
 console.log({ air, landing, worst, maxCompression, peak, impacts, lap: d.ticks * dt })
 assert.ok(d.finished && d.nextGate === 8)
+assert.equal(solo.invalid, false)
+assert.equal(solo.splits.length, 8)
+assert.ok(solo.splits.every((t, i) => t > (solo.splits[i - 1] ?? 0)))
+assert.ok(d.ticks - solo.splits[7] >= 0 && d.ticks - solo.splits[7] < 1)
 assert.ok(air > 0.25 && air < 1.6 && landing > 2)
 assert.ok(!impacts && maxCompression < 0.15 && peak > 225)
 assert.ok(d.ticks * dt > 80 && d.ticks * dt < 120)

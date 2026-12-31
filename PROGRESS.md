@@ -1,5 +1,13 @@
 # SkyBanner production progress
 
+## Final local candidate · 31 December 2026 IST
+
+The working tree was clean on main at 88ecec2. The first clock check was 12:39:27 IST, before the 18:00 feature freeze and 23:59 submission deadline. A source snapshot was preserved. No playtest issue entries or new screenshots accompanied the approval. Prior production grid, pass, garage and vehicle evidence informed the review.
+
+- Added City Cruise, Time Attack, Kolkata Takeover and Monsoon Run using the original 60 Hz six-lane circuit. Kept Circuit Race as default and preserved player handling. Added sector records, a bridge introduction, finish statistics and menu access from pause.
+- Addressed the QR overlap, transient sky switch, steering hubs, signed tyre travel, LOD oscillation, scheduled audio overlap and uncertain preview provenance. Four preview edits are excluded. No new downloads. Deferred the optional ghost pending visual and frame-cost checks.
+- Ten sequential Node suites and the production build passed. No new browser measurements. Manual acceptance remains open. The following entries document prior revisions.
+
 ## Stage 2 · 31 December 2026 IST
 
 Approved on main from 3ccf684. Recovered the original directive and checked the clean tree at 12:09 IST. The freeze is 18:00 IST and submission closes at 23:59 IST. The local change is titled `feat: ship original vehicle GLBs and improve rival racing`. No remote operation, deployment or change to pre-upgrade.

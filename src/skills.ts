@@ -18,6 +18,7 @@ export class Launch {
 }
 
 export class Skills {
+  landings = 0
   energy = 0
   burst = 0
   assist = 0
@@ -115,6 +116,7 @@ export class Skills {
         d.onNewRoad &&
         !d.movingBackward
       ) {
+        this.landings++
         const timed = d.ticks - this.lastTap <= 12 || this.special
         this.say(d, timed ? 'PERFECT FLOW' : 'PERFECT LANDING')
         d.recharge(timed ? 0.24 : 0.13)

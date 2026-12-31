@@ -3,7 +3,8 @@ import { Launch } from './skills.ts'
 import { lens, weather, wetRoad } from './weather.ts'
 import { artwork } from './art.ts'
 import { displays, startLights } from './displays.ts'
-import { SkyChain, windowTicks } from './skychain.ts'
+import { Run, clock, type EventName } from './run.ts'
+import { windowTicks } from './skychain.ts'
 import type { garage } from './garage.ts'
 import { road, wrap, gates, jumps } from './circuit.ts'
 import { createSound, loadSounds } from './audio.ts'
@@ -28,7 +29,6 @@ const speed = get('speed'),
   time = get('time'),
   gate = get('gate'),
   countdown = get('countdown')
-const clock = (ticks: number) => new Date((ticks * 1000) / 60).toISOString().slice(14, 23)
 const keys = new Set<string>()
 const scene = new T.Scene()
 const chase = new Chase()
@@ -61,10 +61,18 @@ get('sound').onclick = () => {
   sound = !sound
   get('sound').textContent = 'Master · ' + (sound ? 'On' : 'Off')
 }
-let light = 0
-get('light').onclick = () => {
+const eventSelect = get('event') as HTMLSelectElement
+const ambient = get('ambient').querySelector('input')!
+const conditions = get('light') as HTMLButtonElement
+let light = 0,
+  selectedLight = 0
+conditions.onclick = () => {
+  selectedLight = (selectedLight + 1) % weather.length
+  setLight(selectedLight)
+}
+function setLight(value: number) {
   car.sampled = -999
-  light = (light + 1) % weather.length
+  light = value
   drive.surfaceGrip = light === 4 ? 0.88 : wetRoad(light) ? 0.94 : light === 5 ? 0.96 : 1
   get('light').textContent = weather[light]
   dirty = true
@@ -108,7 +116,7 @@ const updateDisplays = displays(
   }),
 )
 const lights = startLights(scene)
-let chain = new SkyChain()
+let run = new Run('race', true, 0, 0)
 const combo = get('chain'),
   percent = get('percent')
 const timer = combo.querySelector('div')!,
@@ -165,7 +173,7 @@ const cars: Awaited<ReturnType<typeof trafficModel>>[] = []
 async function loadCars(near: boolean) {
   await Promise.all(
     field.map(async (c, i) => {
-      if ((c.position.distanceToSquared(drive.position) < 100 ** 2) !== near) return
+      if (c.position.distanceToSquared(drive.position) < 100 ** 2 !== near) return
       cars[i] = await trafficModel(c, i - traffic.cars.length, shadow)
       fleet.add(cars[i].root)
     }),
@@ -178,7 +186,7 @@ const [updateTram] = await Promise.all([
 ])
 let nearUntil = 0
 drive.onEvent = (e, d) => {
-  chain.event(e, d.driftDistance)
+  run.event(e, d.driftDistance)
   if (e === 'nearMiss') nearUntil = drive.ticks + 55
 }
 let impactFlash = 0
@@ -190,11 +198,30 @@ let mode = 'start',
   snap = true,
   acc = 0,
   last = performance.now()
+const goals = {
+  race: 'Drift 15 m or skim past traffic to claim the city.\nChain within 5 s for SkyDrones at ×2 and ×4.',
+  cruise: 'Explore Kolkata at your pace. No clock or rivals.\nEsc for restart or main menu.',
+  attack:
+    'Solo lap · Beat your splits across eight gates.\nRecovery invalidates the lap. Best per car and weather.',
+  takeover:
+    'Claim all ten zones. Drift 15 m, pass close or land clean.\nChain within 5 s for SkyDrones at ×2 and ×4.',
+  monsoon: 'Race three rivals through Monsoon Fury.\nBrake early for wet turns and low visibility.',
+}
+function selectEvent() {
+  const name = eventSelect.value as EventName
+  get('ambient').hidden = name !== 'cruise'
+  get('goal').textContent = goals[name]
+  action.textContent = name === 'race' ? 'Start race' : name === 'cruise' ? 'Cruise' : 'Start'
+  setLight(name === 'monsoon' ? 4 : selectedLight)
+  start('start')
+}
 function screen(next: string) {
   document.body.dataset.mode = mode = next
   dirty = true
   keys.clear()
   drive.stuck = 0
+  conditions.disabled = run.name === 'monsoon' || (run.name === 'attack' && next !== 'start')
+  conditions.title = conditions.disabled ? 'Conditions locked for this event' : 'Change conditions'
   if (next === 'finishCam') {
     effects.reset()
     const r = road[drive.index]
@@ -218,44 +245,58 @@ function screen(next: string) {
   }
   radio.pause()
   audio?.mute()
-  get('total').textContent =
-    next === 'finished' ? 'P' + rivals.rank + ' / 4 · City ' + chain.percent + '% taken over' : ''
+  const finished = next === 'finished'
+  const rank = run.racing ? 'P' + rivals.rank + ' / 4  ·  ' : ''
+  get('total').textContent = finished ? rank + 'City takeover ' + run.chain.percent + '%' : ''
+  get('stats').textContent = finished ? run.results() : ''
   if (next === 'start') {
     get('tag').textContent = 'TAKE OVER THE CITY'
     get('result').textContent = ''
-    action.textContent = 'Start race'
     return
   }
-  get('tag').textContent = next === 'paused' ? 'RACE PAUSED' : 'CIRCUIT COMPLETE'
-  get('result').textContent = clock(drive.ticks)
-  action.textContent = next === 'paused' ? 'Resume' : 'Race again'
+  const title = eventSelect.selectedOptions[0].text
+  get('tag').textContent = title.toUpperCase() + (finished ? ' · COMPLETE' : ' · PAUSED')
+  get('result').textContent =
+    run.name === 'cruise' ? '' : clock(finished ? (run.splits.at(-1) ?? drive.ticks) : drive.ticks)
+  action.textContent = finished ? 'Play again' : 'Resume'
+  action.focus({ preventScroll: true })
 }
 function start(next = 'playing') {
-  chain = new SkyChain()
+  run = new Run(eventSelect.value as EventName, ambient.checked, car.model, light)
   acc = 0
   impactFlash = 0
   drive.spec = models[car.model]
-  drive.restart()
-  traffic.reset()
-  rivals.reset()
+  drive.restart(run.continuous)
+  traffic.reset(run.ambient)
+  rivals.reset(run.racing)
   raceTime.reset()
   nearUntil = 0
   effects.reset()
   launch = new Launch()
   car.sampled = -999
-  if ((mode !== 'start' || reducedMotion.matches) && next === 'playing') launch.skip()
+  if (run.continuous) launch.remaining = 0
+  else if (mode !== 'start' || reducedMotion.matches) launch.skip()
   snap = true
-  if (next === 'playing') updateHUD()
+  chase.cinema = false
+  document.body.classList.remove('cinema', 'intro')
+  time.parentElement!.hidden = run.name === 'cruise'
+  gate.parentElement!.hidden = run.continuous
+  get('timerLabel').textContent = run.racing ? 'Race time' : eventSelect.selectedOptions[0].text
+  get('delta').textContent = ''
   screen(next)
+  if (next === 'playing') updateHUD()
   if (next === 'start') lobbyTime = 0
-  if (next === 'playing' && sound && sfx) {
-    audio?.reset()
-    audio?.count(launch.remaining)
-  }
+  audio?.reset()
+  if (next === 'playing' && sound && sfx && launch.remaining) audio?.count(launch.remaining)
 }
 action.onclick = () => (mode === 'paused' ? screen('playing') : start())
 get('restart').onclick = () => start()
-get('edit').onclick = () => start('start')
+function menu() {
+  selectEvent()
+  eventSelect.focus({ preventScroll: true })
+}
+get('edit').onclick = menu
+eventSelect.onchange = ambient.onchange = selectEvent
 progress(3, 'Loading surfaces…')
 await Promise.all([surfaces, world.grassReady])
 T.DefaultLoadingManager.onProgress = undefined
@@ -284,7 +325,7 @@ function toggleMap() {
   } else if (mode === 'playing' || mode === 'paused') {
     resumeMap = mode === 'playing'
     if (resumeMap) screen('paused')
-    fullMap(get('route') as HTMLCanvasElement, drive, chain)
+    fullMap(get('route') as HTMLCanvasElement, drive, run.chain)
     atlas.showModal()
   }
 }
@@ -303,7 +344,7 @@ const needle = get('needle'),
   bar = get('power'),
   ability = get('ability')
 window.addEventListener('keydown', (e) => {
-  if (action.disabled || e.repeat || shop?.dialog.open) return
+  if (action.disabled || e.repeat || shop?.dialog.open || mode === 'start') return
   if (mode === 'finishCam') {
     if (e.code === 'Enter' || e.code === 'Escape') {
       e.preventDefault()
@@ -319,7 +360,8 @@ window.addEventListener('keydown', (e) => {
   if (atlas.open) return
   if (e.code === 'Space' && mode === 'playing') e.preventDefault()
   if (e.code === 'Escape') {
-    if (mode === 'playing' || mode === 'paused') screen(mode === 'paused' ? 'playing' : 'paused')
+    if (mode === 'finished') menu()
+    else if (mode === 'playing' || mode === 'paused') screen(mode === 'paused' ? 'playing' : 'paused')
     return
   }
   if (mode !== 'playing') return
@@ -330,7 +372,10 @@ window.addEventListener('keydown', (e) => {
     } else chase.cinema = !chase.cinema
     document.body.classList.toggle('cinema', chase.cinema)
   }
-  if (e.code === 'Enter' && launch.remaining) launch.skip()
+  if (e.code === 'Enter' && launch.remaining > 60) {
+    launch.skip()
+    if (sound && sfx) audio?.skipIntro()
+  }
   if (e.code === 'KeyQ' && !launch.remaining && !drive.wreck) {
     if (drive.skills.burst) drive.skills.burst = 0
     else if (!drive.movingBackward && !held('S', 'Down') && drive.skills.activate() && sound && sfx)
@@ -342,16 +387,17 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 document.addEventListener('visibilitychange', () => {
   last = performance.now()
-  if (document.hidden && mode === 'playing') screen('paused')
+  if (document.hidden) pauseOnBlur()
 })
-window.addEventListener('blur', () => {
+window.addEventListener('blur', pauseOnBlur)
+function pauseOnBlur() {
   if (atlas.open) resumeMap = false
   if (mode === 'playing') screen('paused')
   if (mode === 'finishCam') screen('finished')
-})
+}
 drive.onRecover = () => {
   raceTime.reset()
-  chain.recover()
+  run.recover()
   nearUntil = impactFlash = 0
   effects.reset()
   keys.delete('Space')
@@ -365,16 +411,24 @@ drive.onRecover = () => {
 }
 const held = (key: string, arrow: string) => keys.has('Key' + key) || keys.has('Arrow' + arrow)
 function updateHUD() {
+  const { chain } = run
   if (!chase.cinema) minimap(map, drive, traffic, rivals)
-  const distance = wrap(gates[drive.nextGate] - drive.index) * 2
-  get('distance').textContent = distance + ' M'
-  get('sector').style.transform = 'scaleX(' + Math.max(0, 1 - distance / 566) + ')'
+  if (!run.continuous) {
+    const distance = wrap(gates[drive.nextGate] - drive.index) * 2
+    get('distance').textContent = distance + ' M'
+    get('sector').style.transform = 'scaleX(' + Math.max(0, 1 - distance / 566) + ')'
+    gate.textContent = '0' + (drive.nextGate + 1) + ' / 08'
+  }
   get('impact').style.opacity = String(reducedMotion.matches ? 0 : impactFlash)
   const rush = Math.min(1, Math.max(0, drive.speed - 30) / 49 + drive.boost * 0.4)
   edges.style.opacity = high ? String(rush) : '0'
   speed.textContent = String(Math.round(drive.speed * 3.6))
-  gate.textContent = '0' + (drive.nextGate + 1) + ' / 08'
-  time.textContent = clock(drive.ticks)
+  if (run.name !== 'cruise') time.textContent = clock(drive.ticks)
+  if (run.name === 'attack') {
+    const delta = get('delta')
+    const split = run.split
+    if (delta.textContent !== split) delta.textContent = split
+  }
   charge.style.transform = 'scaleX(' + drive.charge + ')'
   const boost = drive.stages
   nitro.dataset.stage = String(boost.stage)
@@ -386,7 +440,9 @@ function updateHUD() {
         ? 'III · PERFECT'
         : ['NITRO', 'I · NITRO', 'II · SURGE', 'III · MAX'][boost.stage]
   const passed = drive.ticks < rivals.passUntil
-  position.textContent = (passed ? '+' + rivals.placesGained + '  P' : 'POS  ') + rivals.rank + ' / 4'
+  position.textContent = run.racing
+    ? (passed ? '+' + rivals.placesGained + '  P' : 'POS  ') + rivals.rank + ' / 4'
+    : ''
   position.classList.toggle('passed', passed)
   lines.classList.toggle('running', rush > 0)
   lines.style.opacity = String(rush * (0.34 + drive.boost * 0.66))
@@ -421,7 +477,13 @@ function updateHUD() {
   document.body.classList.toggle('intro', ready > 107)
   if (ready > 0 && ready < 61) drift.textContent = ready <= 13 ? 'PULSE  /  W' : 'ACCELERATE ON PULSE'
   countdown.textContent =
-    ready > 107 ? '' : ready ? String(Math.ceil(ready / 60)) : drive.ticks < 44 ? 'GO!' : ''
+    ready > 107
+      ? ''
+      : ready
+        ? String(Math.ceil(ready / 60))
+        : !run.continuous && drive.ticks < 44
+          ? 'GO!'
+          : ''
   if (drive.ticks < drive.skills.until) drift.textContent = drive.skills.message
   if (!ready && drive.ticks < 44 && launch.perfect) drift.textContent = 'PERFECT LAUNCH'
   if (drive.wreck) drift.textContent = 'WRECKED'
@@ -439,6 +501,7 @@ function frame(now: number) {
     return
   }
   dirty = false
+  const { chain } = run
   acc += mode === 'playing' ? raceTime.advance(elapsed) : elapsed
   const stepped = acc >= dt
   while (acc >= dt) {
@@ -450,8 +513,8 @@ function frame(now: number) {
       if (sound && sfx) audio?.count(launch.remaining)
       continue
     }
-    traffic.before(drive)
-    rivals.before(drive)
+    if (run.ambient) traffic.before(drive)
+    if (run.racing) rivals.before(drive, run.name === 'monsoon' ? drive.surfaceGrip : 1)
     drive.step(
       held('W', 'Up'),
       held('S', 'Down'),
@@ -459,12 +522,12 @@ function frame(now: number) {
       keys.has('Space'),
       keys.has('ShiftLeft') || keys.has('ShiftRight'),
     )
-    traffic.after(drive, chase.camera)
-    rivals.after(drive)
+    if (run.ambient) traffic.after(drive, chase.camera)
+    if (run.racing) rivals.after(drive)
     if (drive.shock) car.markImpact(drive)
     impactFlash = Math.max(drive.shock, impactFlash * 0.84)
     const lastCombo = chain.combo
-    chain.step(drive.ticks, drive.index, drive.impact)
+    run.step(drive)
     drive.skills.flow(drive, chain.combo)
     if (sound && sfx)
       audio?.step(
@@ -472,17 +535,17 @@ function frame(now: number) {
         chain.flight,
         chain.flight ? (drive.ticks - chain.launched) / chain.duration : 0,
         light,
-        traffic,
+        run.ambient ? traffic : undefined,
         chain.combo !== lastCombo ? chain.combo : 0,
       )
     effects.step(drive, high, wetRoad(light))
-    if (!reducedMotion.matches && !drive.finished && raceTime.trigger(drive)) {
+    if (run.name !== 'attack' && !reducedMotion.matches && !drive.finished && raceTime.trigger(drive)) {
       acc = dt * 0.999
       break
     }
     if (drive.finished) {
       finishTime = 0
-      screen(reducedMotion.matches ? 'finished' : 'finishCam')
+      screen(reducedMotion.matches || run.continuous ? 'finished' : 'finishCam')
       break
     }
   }
@@ -523,13 +586,14 @@ function frame(now: number) {
     launch.remaining ? launch.remaining + 1 - alpha : 0,
   )
   if (finishing) chase.finish(car.root, finishTime, finishSide)
-  lights(launch.remaining, mode === 'start')
+  const bridge = chase.bridgeIntro
+  lights(launch.remaining, mode === 'start' || run.continuous)
   snap = false
   const x = Math.sin(chase.heading),
     z = Math.cos(chase.heading)
   for (const [i, c] of cars.entries()) {
     if (!c) continue
-    if (i >= traffic.cars.length && !field[i].body.isEnabled()) {
+    if (finishing || bridge || !field[i].body.isEnabled()) {
       c.root.visible = false
       continue
     }
@@ -539,28 +603,34 @@ function frame(now: number) {
     const behind = dx * x + dz * z
     // A rear-end collision can put the chase camera inside the other vehicle.
     c.root.visible =
-      !finishing &&
-      (mode === 'start' ||
-        behind < 2 ||
-        behind > chase.distance + field[i].length / 2 ||
-        Math.abs(dx * z - dz * x) > field[i].width / 2 + 0.52)
+      mode === 'start' ||
+      behind < 2 ||
+      behind > chase.distance + field[i].length / 2 ||
+      Math.abs(dx * z - dz * x) > field[i].width / 2 + 0.52
   }
   headlights.intensity = light === 2 ? 115 : light ? 53 : 0
   const lobby = mode === 'start'
   const tick = Math.max(0, drive.ticks - 1 + alpha)
   const visualTime = lobby ? lobbyTime : tick / 60 + (finishing ? finishTime : 0)
   updateTram(visualTime, chase.camera.position, high)
-  world.update(car.root.position, visualTime, high, light, lobby, drive.index)
+  world.update(
+    bridge ? chase.camera.position : car.root.position,
+    visualTime,
+    high,
+    light,
+    lobby,
+    bridge ? 1030 : drive.index,
+  )
   droplets(visualTime, light, drive.speed, high)
   updateDisplays(chain, tick, light >= 4 ? 1.6 : 1, drive.skills.pulse, finishing)
-  car.reflect(renderer, scene, frames++, high, wet)
+  if (!bridge) car.reflect(renderer, scene, frames++, high, wet)
   world.reflect(
     renderer,
     scene,
     chase.camera,
     car.root.position.y,
     frames,
-    lobby ? 0.89 : wet && high ? 0.84 : 0,
+    lobby ? 0.89 : wet && high && !bridge ? 0.84 : 0,
     high,
   )
   document.body.classList.toggle('bursting', drive.skills.burst > 0 && mode === 'playing')
@@ -572,5 +642,5 @@ frame(last)
 await distant
 progress(5, 'Ready')
 await new Promise(requestAnimationFrame)
-action.textContent = 'Start race'
+selectEvent()
 action.disabled = false

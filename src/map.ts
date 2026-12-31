@@ -49,6 +49,7 @@ export function minimap(canvas: HTMLCanvasElement, d: Drive, traffic: Traffic, r
   }
   ctx.fillStyle = '#ffa87a'
   for (const c of traffic.cars) {
+    if (!c.body.isEnabled()) continue
     ctx.beginPath()
     ctx.arc(c.position.x, c.position.z, 5, 0, Math.PI * 2)
     ctx.fill()

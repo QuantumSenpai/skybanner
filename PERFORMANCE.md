@@ -1,3 +1,9 @@
+# Final candidate · 31 December 2026 IST
+
+Static production output only. Vite emitted 47 files totalling 8,344,738 bytes, including 38 byte-identical public files. Five JS chunks total 5,193,201 bytes raw and 1,894,054 bytes compressed separately with gzip level 6. Vite still warns about the 586 kB main and 4.60 MB drive chunks. Rapier embeds its WebAssembly. Serve compressed JS at the site root.
+
+Changes limit queued drone flights to two, reuse banner and plate textures, skip stationary wheel matrix uploads, reuse tram vectors and skip inactive vehicle updates. The fixed simulation step and existing reflection budgets remain. No new browser, frame rate, load time, memory, thermal or recording measurements. The owner handles browser acceptance. Earlier measurements and procedures below apply to their labelled revisions only.
+
 # Production measurements · Stage 2
 
 31 December 2026 IST · Apple M5, 16 GB, macOS 27.2.1, Chrome for Testing 159.0.8154.6 headless, ANGLE Metal, 1280×720 DPR 1, High, Afternoon, Astra R, default poster, Digital, SFX on. Node 26.9.0 and Vite 8.4.6 preview on loopback. One browser, one context and one page at a time. No capture during frame measurements. Per-frame Three.js totals include secondary passes. Calculation rules are in the Stage 0 section.

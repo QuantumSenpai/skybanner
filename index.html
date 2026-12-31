@@ -19,10 +19,18 @@
         <h1>SKY<b>BANNER</b></h1>
         <div id="tag">TAKE OVER THE CITY</div>
         <div id="studio">
-          <div id="goal">
-            Drift 15 m or skim past traffic to claim the city.<br />Chain within 5 s for SkyDrones at
-            <b>×2</b> and <b>×4</b>.
+          <div class="events">
+            <label for="event">Mode</label>
+            <select id="event" aria-describedby="goal">
+              <option value="race">Circuit Race</option>
+              <option value="cruise">City Cruise</option>
+              <option value="attack">Time Attack</option>
+              <option value="takeover">Kolkata Takeover</option>
+              <option value="monsoon">Monsoon Run</option>
+            </select>
+            <label id="ambient" hidden><input type="checkbox" checked /> Traffic</label>
           </div>
+          <div id="goal" aria-live="polite"></div>
           <div class="choices">
             <button id="artPick">
               <canvas id="art" width="2048" height="1024"></canvas><span>Choose banner</span>
@@ -40,19 +48,20 @@
         </div>
         <div id="result"></div>
         <div id="total"></div>
+        <div id="stats" role="status"></div>
         <div class="launchRow">
           <button id="action" disabled>Loading</button>
+          <button id="restart">Restart</button>
           <button id="openGarage">
             <svg viewBox="0 0 32 24" aria-hidden="true">
               <path d="M3 21V8L16 2l13 6v13M7 11h18M7 15h18M7 19h18" /></svg
             ><span>Garage <strong></strong></span>
           </button>
         </div>
-        <button id="restart">Restart race</button>
       </section>
       <section id="recap">
         <canvas id="resultQR" width="768" height="768" aria-label="Your QR image" hidden></canvas>
-        <button id="edit">Garage &amp; artwork</button>
+        <button id="edit">Main menu</button>
       </section>
       <aside>
         <button id="gauge">Digital</button><button id="light" title="Change conditions">Afternoon</button
@@ -96,8 +105,9 @@
           <div><div id="charge"></div></div>
         </div>
         <div class="clock">
-          <small><b id="position"></b> RACE TIME</small>
+          <small><b id="position"></b> <span id="timerLabel">Race time</span></small>
           <div id="time"></div>
+          <div id="delta"></div>
         </div>
         <div class="progress">
           <small>CHECKPOINT</small>
@@ -167,7 +177,7 @@
           <button id="done">Done</button>
         </section>
         <label id="rotate"
-          >Drag to rotate <input aria-label="Viewing angle" type="range" min="-180" max="180" value="-36"
+          >Drag or use arrow keys <input aria-label="Viewing angle" type="range" min="-180" max="180" value="-36"
         /></label>
       </dialog>
       <dialog id="atlas" aria-label="Kolkata circuit map">

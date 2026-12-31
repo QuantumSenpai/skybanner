@@ -460,9 +460,6 @@ Leafy Grass by Charlotte Baglioni. leafy_grass_diff.ktx2 is a flipped 256 px BC1
 of the shipped JPG with nine mip levels. Weathered Brown Planks by Dimitrios Savva and Rico Cilliers.
 
 Skybanner • local sound effects
-Field recordings from Performance Cars, muted.io (CC0)
-https://muted.io/performance-cars/
-pass, rev, pop, exhaust — cut from the pack preview, downmixed, faded or looped.
 Engine idle and rev loops 0, 2, 5 by domasx2 (CC0)
 https://opengameart.org/content/racing-car-engine-sound-loops
 Car Engine Start 01 by looneybits (CC0), converted to mono MP3

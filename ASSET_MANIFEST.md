@@ -22,7 +22,7 @@ All eleven assets are original, unbranded SkyBanner models by the project under 
 
 Totals include every wheel per model. Draws are counted from the runtime hierarchy for a fully visible single colour pass, including one instanced wheel draw and one shared-map contact shadow. Near uses five shell primitives and far uses two. Scene shadow and reflection passes are extra. The two tram cars reuse one file. Cold GLB bodies total 899,000 bytes in the preview.
 
-The source GLBs passed glTF Validator with zero errors. Reordering, 14-bit positions, 8-bit normals, vertex colours and required EXT_meshopt_compression plus KHR_mesh_quantization reduce transfer. The final files were decoded with both glTF Transform and the game's Three.js decoder. tests/stage2.mjs checks budgets, wheel hierarchy, contact height, brake materials and decreasing LOD counts. Clear coat uses KHR_materials_clearcoat. No new image textures need KTX2. Existing surface textures and sound files are unchanged.
+The source GLBs passed glTF Validator with zero errors. Reordering, 14-bit positions, 8-bit normals, vertex colours and required EXT_meshopt_compression plus KHR_mesh_quantization reduce transfer. The final files were decoded with both glTF Transform and the game's Three.js decoder. tests/stage2.mjs checks budgets, wheel hierarchy, contact height, brake materials and decreasing LOD counts. Clear coat uses KHR_materials_clearcoat. No new image textures need KTX2. Existing surface textures are unchanged. The final sound inventory is below.
 
 ## READY TO USE · current release inventory
 
@@ -53,7 +53,6 @@ These are existing runtime files. Provenance gaps below must stay visible. [CC0 
 | [Car engine start 01](https://opengameart.org/content/car-engine-start-01), looneybits | CC0 | generic_car_startengine.wav or generic_car_startengine_1.wav, variant unresolved → start.mp3 mono |
 | [Car tire squeal skid loop](https://opengameart.org/content/car-tire-squeal-skid-loop), qubodup | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | tires_squal_loop.wav → skid.wav mono resample. Retain title, author, source, licence and edit disclosure |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds), Kenney | CC0 | glass_heavy_001.wav, metal_heavy_{002,004}.wav, metal_light_002.wav converted to mono. Raw extensions unconfirmed |
-| [Performance Cars](https://muted.io/performance-cars/), muted.io | CC0 pack | Preview excerpts → pass.mp3, rev.mp3, pop.mp3, exhaust.wav. Mono cuts, fades or loops. See provenance caveat below |
 
 Local FFmpeg float decode. All mono. KiB approximates Web Audio buffer memory at the game's 44.1 kHz float32 decode rate, excluding overhead. Δ is the absolute first to last sample difference for loops. It does not certify a seamless loop.
 
@@ -62,18 +61,14 @@ Local FFmpeg float decode. All mono. KiB approximates Web Audio buffer memory at
 | engine0.wav |76332|44.1|0.864|149|0.718|0.009|
 | engine2.wav |60322|44.1|0.683|118|0.709|0.008|
 | engine5.wav |55648|44.1|0.630|109|0.709|0.016|
-| exhaust.wav |16334|32|0.254|44|0.529|0.004|
 | skid.wav |192078|32|3.000|517|0.821|0.131|
 | glass_heavy_001.wav |37916|44.1|0.429|74|0.895|—|
 | metal_heavy_002.wav |10168|44.1|0.114|20|0.872|—|
 | metal_heavy_004.wav |11624|44.1|0.131|23|0.863|—|
 | metal_light_002.wav |20618|44.1|0.233|40|0.854|—|
-| pass.mp3 |32592|44.1|2.260|389|1.331|—|
-| pop.mp3 |6092|48|0.380|65|1.548|—|
-| rev.mp3 |30620|48|2.130|367|0.719|—|
 | start.mp3 |24473|44.1|1.647|284|0.369|—|
 
-Pass and pop exceed full scale before game gain and compression. Check headroom and skid loop continuity before reuse. This does not establish audible output clipping. Individual noise, speech, music, phase alignment and RPM suitability need an isolated listening pass.
+The skid loop seam and revised mix need a listening pass. Source-file equivalence for the earlier preview edits was unresolved, so the release omits pass.mp3, rev.mp3, pop.mp3 and exhaust.wav. The game uses the existing engine loops and procedural Web Audio accents. No new recording or music was acquired.
 
 ## REQUIRES USER DOWNLOAD · optional Stage 3 originals
 
@@ -94,7 +89,7 @@ None auditioned or approved to ship. Whole-file stereo float buffers at native r
 
 ## LICENCE UNVERIFIED
 
-- The muted.io pack is CC0. No separate licence or source-file mapping was found for the exact lower-quality preview edits already in the tree. Verify equivalence or replace with verified originals before new uses.
+- The muted.io pack is CC0. No separate licence or source-file mapping was found for the exact lower-quality preview edits excluded from this candidate. Verify equivalence or replace with verified originals before new uses.
 - [Free Low Poly Vehicles Pack](https://sketchfab.com/3d-models/free-low-poly-vehicles-pack-cb7640039e7a40679a53be705ebff50e) by RgsDev has differing description and licence metadata. Exclude until reconciled.
 
 ## REJECTED

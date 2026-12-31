@@ -101,6 +101,17 @@ export function nearest(p: { x: number; z: number }, from: number) {
 }
 export const gates = Array.from({ length: 8 }, (_, i) => Math.round((count * (i + 1)) / 8) % count)
 
+// The index changes at the bisector between adjacent samples. Rank and split at that same plane.
+export function crossing(from: Vector3, to: Vector3, tick: number, gate = 0) {
+  const a = road[wrap(gate - 1)].p,
+    b = road[gate].p
+  const x = b.x - a.x,
+    z = b.z - a.z
+  const distance = ((a.x + b.x) / 2 - from.x) * x + ((a.z + b.z) / 2 - from.z) * z
+  const advance = (to.x - from.x) * x + (to.z - from.z) * z
+  return advance > 0 ? tick - 1 + MathUtils.clamp(distance / advance, 0, 1) : tick
+}
+
 // Shared vertices across the lap seam, including the last pair of triangles.
 export function ribbon(a: (i: number) => Vector3, b: (i: number) => Vector3) {
   const vertices = new Float32Array(count * 6),

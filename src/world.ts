@@ -1191,9 +1191,8 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
             obj.updateMatrix()
             rain.setMatrixAt(j, obj.matrix)
           }
-        const background = (skies[light] ??= skyMap(light))
+        skies[light] ??= skyMap(light)
         scene.backgroundIntensity = [0.86, 0.95, 0.48, 0.77, 1, 1][light]
-        scene.background = scene.environment = background
         scene.fog = new T.FogExp2(
           [0xb9c4ca, 0xffb796, 0x28395e, 0x94abb7, 0x425872, 0xd09966][light],
           storm ? 0.009 : dust ? 0.008 : wet ? 0.006 : 0.00365,
@@ -1208,6 +1207,9 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
           m.emissiveIntensity = 0.69
         }
       }
+      // Keep the previous environment until the selected JPEG has decoded.
+      if (skies[light].image && scene.background !== skies[light])
+        scene.background = scene.environment = skies[light]
       asphalt.roughness = wet || lobby ? 0.29 : night ? 0.66 : 1
       asphalt.metalness = wet || lobby ? 0.26 : 0.02
       gust.value = storm || dust ? 3.5 : wet ? 1.8 : 1
