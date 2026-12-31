@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
 import { Drive, tune, models } from '../src/drive.ts'
-import { road, leap, strips, jumps } from '../src/circuit.ts'
+import { road, leap, strips, jumps, offsetAt } from '../src/circuit.ts'
 import { Launch } from '../src/skills.ts'
 import { Controls } from '../src/controls.ts'
+import { AutoResolution } from '../src/resolution.ts'
+
+const resolution = new AutoResolution()
+const initial = resolution.ratio(844, 390, 3)
+assert.equal(resolution.ratio(390, 844, 3), initial)
+for (let i = 0; i < 60; i++) resolution.sample(1 / 35)
+assert.ok(resolution.ratio(844, 390, 3) < initial)
+for (let i = 0; i < 400; i++) resolution.sample(1 / 60)
+assert.equal(resolution.ratio(844, 390, 3), initial)
+assert.equal(resolution.ratio(844, 390, 1), 1)
 
 await R.init()
 const d = new Drive()
@@ -18,6 +28,31 @@ function place(index, offset, speed, angle = 0) {
   d.body.setLinvel({ x: -Math.sin(d.yaw) * speed, y: 0, z: -Math.cos(d.yaw) * speed }, true)
 }
 
+for (const side of [-1, 1]) {
+  d.restart()
+  place(0, 0, 60)
+  for (let i = 0; i < 18; i++) d.step(true, false, side)
+  for (let i = 0; i < 5; i++) d.step(true, false, -side)
+  assert.ok(side * d.body.angvel().y > 0, 'countersteering reverses yaw within five ticks at speed')
+  for (const index of [0, 1040]) {
+    d.restart()
+    place(index, side * (road[index].barrier - 2.39), 38, side * 0.1)
+    let hit = 0
+    for (let i = 0; i < 80; i++) {
+      const away = hit && d.ticks >= hit + 18
+      d.step(true, false, away ? -side : side)
+      if (!hit && d.contact) hit = d.ticks
+      const gap = road[d.index].barrier - side * offsetAt(d.position, d.index)
+      assert.ok(gap > 0.85, 'neither guardrail can swallow the side of the car')
+      if (hit && d.ticks === hit + 18 + 36) break
+    }
+    assert.ok(hit && !d.offRoad && d.speed > 30 && !d.wreck, 'steer off either rail within 0.6 s')
+  }
+  d.restart()
+  place(0, side * (road[0].barrier - 2.26), 0, side * Math.PI / 2)
+  for (let i = 0; i < 100; i++) d.step(true, false, -side)
+  assert.ok(d.speed > 5 && !d.offRoad && !d.wreck, 'steer out of a nose-first stop')
+}
 for (const [index, angle, material] of [
   [0, 0.18, 'concrete'],
   [1040, 0.18, 'steel'],
@@ -62,6 +97,9 @@ input.set(2, '', 30)
 assert.ok(input.gas && input.nitro, 'nitro keeps the throttle open')
 input.set(3, 'Space', 40, false)
 assert.ok(input.gas && input.drift && !input.nitro)
+input.set(1, '', 42, false)
+assert.ok(input.gas && !input.turn, 'sliding off the arrow stops steering')
+input.set(1, 'KeyA', 46, false)
 input.set('ArrowUp', 'ArrowUp', 50)
 input.clear(true)
 assert.ok(input.gas && !input.drift && input.turn === -1)
@@ -138,6 +176,12 @@ assert.equal(d.skills.burst, 0)
 assert.ok(d.speed > 80)
 d.restart()
 assert.equal(d.skills.energy, 0)
+d.skills.energy = 100
+assert.ok(d.skills.activate(true))
+d.step(false, false, 0)
+assert.equal(d.thrust, 'burst', 'one tap supplies thrust without holding Gas')
+d.step(false, true, 0)
+assert.equal(d.skills.burst, 0)
 
 for (const jump of jumps.filter((i) => i !== leap)) {
   d.restart()

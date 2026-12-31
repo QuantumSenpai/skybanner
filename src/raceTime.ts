@@ -7,7 +7,7 @@ export class RaceTime {
     this.freeze = this.slow = 0
   }
   trigger(d: Drive) {
-    if (d.contact && d.shock >= 0.55) {
+    if (d.contact && d.shock >= 0.55 && (d.contact === 'vehicle' || d.wreck)) {
       this.freeze = 0.08
       this.slow = 0.24
       return true

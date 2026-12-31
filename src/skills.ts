@@ -21,6 +21,7 @@ export class Skills {
   landings = 0
   energy = 0
   burst = 0
+  autoThrottle = false
   assist = 0
   spin = 0
   private flipStart = -Infinity
@@ -48,8 +49,9 @@ export class Skills {
     const t = (tick - this.flipStart) / 48
     return t > 0 && t < 1 ? t : 0
   }
-  activate() {
+  activate(autoThrottle = false) {
     if (this.energy < 100 || this.burst) return false
+    this.autoThrottle = autoThrottle
     this.energy = 0
     this.assist = 0
     this.burst = 270

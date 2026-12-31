@@ -954,6 +954,9 @@ body:not(.dial) .analog {
 #game {
   filter: contrast(1.045) saturate(0.83) brightness(1.03);
 }
+.touch #game {
+  filter: none;
+}
 .launchRow {
   display: flex;
   align-items: stretch;
@@ -1359,26 +1362,65 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
 }
 
 #loading {
-  width: min(82vw, 360px);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  text-align: center;
   border: 0;
   padding: 0;
   color: white;
   background: transparent;
 }
+#loading[open] {
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
 #loading::backdrop {
-  background: #10161d;
+  background: #08111f;
 }
 #loading strong {
-  display: block;
   font: var(--display);
-  font-size: 3rem;
+  font-size: min(15vw, 24vh, 132px);
+  letter-spacing: -0.035em;
 }
 #loading progress {
-  display: block;
-  width: 100%;
-  height: 8px;
-  margin: 1.2rem 0 0.6rem;
+  width: min(58vw, 330px);
+  height: 4px;
+  margin: 1.4rem 0 0.75rem;
   accent-color: var(--gold);
+}
+#loading span {
+  color: #b9d1e0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+#loading.reveal::backdrop {
+  opacity: 0;
+  transition: opacity 200ms 65ms ease-out;
+}
+#loading.reveal :is(progress, span) {
+  opacity: 0;
+}
+#loading.reveal strong {
+  animation: launch-logo 320ms cubic-bezier(.55, .02, .77, .32) forwards;
+  transform-origin: 48% 50%;
+}
+@keyframes launch-logo {
+  0% { transform: scale(1) }
+  45% { opacity: 1 }
+  100% { transform: scale(9); opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading.reveal strong {
+    animation: none;
+    opacity: 0;
+  }
+  #loading.reveal::backdrop {
+    transition: none;
+  }
 }
 #loading button {
   margin-top: 1rem;
@@ -1568,6 +1610,18 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   stroke-width: 4;
   width: 52%;
 }
+#pad .pedals button {
+  align-content: center;
+  gap: 3px;
+  font-size: clamp(15px, 4.2vmin, 22px);
+}
+#pad .pedals svg {
+  width: 0.98em;
+  stroke-width: 3;
+}
+#pad [data-key='Space'] svg {
+  stroke-width: 2;
+}
 #pad [data-key='KeyW'] {
   background: var(--gold);
   color: #081421;
@@ -1577,10 +1631,10 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   border-color: #ff9987;
 }
 #pad [data-key='ShiftLeft'] {
-  color: #7aefff;
-  border-color: currentColor;
+  color: #04172a;
+  background: #61dff8;
 }
-#pad button.held {
+#pad button.held, #pad .pedals button.held {
   background: white;
   color: #061426;
   box-shadow: inset 0 0 0 3px var(--gold);
@@ -1595,8 +1649,22 @@ body:has(#garage[open]) :is(#menu, aside, footer, #lens) {
   border-radius: 10px;
   background: #09172bc9;
 }
+#ability:disabled {
+  cursor: default;
+  opacity: 1;
+}
 .touch #ability.full {
-  background: #432906de;
+  background: var(--gold);
+  color: #081421;
+  border-color: white;
+  box-shadow: 0 0 15px #ffce1799;
+  text-shadow: none;
+}
+.touch #ability.full b {
+  color: inherit;
+}
+.touch #ability.full #power {
+  background: #7aefff;
 }
 .touch #nitro {
   bottom: calc(var(--bottom) + var(--pair) + var(--gap));

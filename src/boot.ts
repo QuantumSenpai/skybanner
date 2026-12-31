@@ -15,6 +15,7 @@ import('./main.ts').then(
   () => loader.close(),
   (error) => {
     console.error(error)
+    loader.classList.remove('reveal')
     label.textContent = 'Could not start the game. Check WebGL and your connection.'
     bar.hidden = true
     loader.querySelector('button')!.hidden = false

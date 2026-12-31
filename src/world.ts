@@ -1260,7 +1260,7 @@ export function buildWorld(scene: T.Scene, renderer: T.WebGLRenderer) {
       water.material.bumpScale = storm ? 0.93 : wet ? 0.54 : 0.32
       water.material.roughness = storm ? 0.44 : wet ? 0.32 : 0.2
       sun.castShadow = high
-      scene.environmentIntensity = (high ? 1.13 : 0.67) * (night ? 0.68 : 1)
+      scene.environmentIntensity = (high ? 1.13 : 0.96) * (night ? 0.68 : 1)
       for (const m of detail) m.visible = high && m.parent!.userData.center.distanceToSquared(p) < 220 ** 2
       const nearby = flowering.find((v) => v.distanceToSquared(p) < 45 ** 2)
       flecks.visible = high && !!nearby

@@ -33,7 +33,8 @@ for (let j = 0; j < 10800 && !d.finished; j++) {
   const r = road[d.index]
   const x = d.position.clone().sub(r.p).dot(r.right)
   const look = 9 + d.speed * 0.44
-  const line = d.index < 105 ? -3.25 : d.index < 175 ? 6.3 : 0
+  // Skim the first taxi, then target the occupied outer lane to exercise contact.
+  const line = d.index < 95 ? -3.25 : d.index < 175 ? r.lanes[5] : 0
   const target = road[wrap(d.index + Math.round(look / 2))].at(line)
   const diff = target.sub(d.position)
   const angle = Math.sin(d.yaw - Math.atan2(-diff.x, -diff.z))

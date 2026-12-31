@@ -92,7 +92,9 @@ for (const ticks of [32, 36]) {
 }
 
 const clock = new RaceTime()
-assert.ok(clock.trigger({ shock: 1, contact: 'concrete' }))
+assert.ok(!clock.trigger({ shock: 0.8, contact: 'concrete', wreck: 0 }))
+assert.equal(clock.advance(dt), dt)
+assert.ok(clock.trigger({ shock: 1, contact: 'concrete', wreck: 42 }))
 assert.equal(clock.advance(0.08), 0)
 assert.ok(Math.abs(clock.advance(0.24) - 0.132) < 1e-7)
 assert.equal(clock.advance(dt), dt)

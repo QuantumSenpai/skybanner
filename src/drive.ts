@@ -213,9 +213,10 @@ export class Drive {
     )
     for (const side of [-1, 1]) {
       const edge = (i: number, h: number) => road[i].at(side * road[i].barrier, h)
+      // Both guardrail meshes must face traffic for Rapier's internal edge correction.
       const wall = ribbon(
-        (i) => edge(i, -0.2),
-        (i) => edge(i, 1.35),
+        (i) => edge(i, side < 0 ? 1.35 : -0.2),
+        (i) => edge(i, side < 0 ? -0.2 : 1.35),
       )
       const guard = this.world.createCollider(
         R.ColliderDesc.trimesh(wall.vertices, wall.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(
@@ -305,6 +306,7 @@ export class Drive {
       stop = true
       turn = 0
     }
+    if (this.skills.burst && this.skills.autoThrottle && !stop) gas = true
     const t = tune,
       p = this.position,
       v = this.body.linvel(),
@@ -317,7 +319,9 @@ export class Drive {
     this.movingBackward = forward < -0.05
     this.travel += forward * dt
     const r = road[this.index]
-    const off = Math.abs(offsetAt(p, this.index)) > r.half
+    const offset = offsetAt(p, this.index)
+    const off = Math.abs(offset) > r.half
+    const steeringAway = turn * offset < 0 && Math.abs(offset) > r.half - 0.15
     this.offRoad = off
     let grounded = 0,
       compression = 0
@@ -355,7 +359,10 @@ export class Drive {
     this.landingLoad = Math.max(this.landingLoad * 0.88, Math.min(1, this.landing / 11))
     this.disturbed = Math.max(0, this.disturbed - dt)
     const response = MathUtils.lerp(t.steerRate, t.fastSteerRate, MathUtils.smoothstep(speed, 14, 70))
-    this.steering = damp(this.steering, turn, turn ? response : t.returnRate, dt)
+    // Keep small taps precise but unwind sustained lock quickly on release or reversal.
+    const unwind = MathUtils.smoothstep(Math.abs(this.steering), 0.25, 0.8)
+    const rate = turn ? response + (turn * this.steering < 0 ? 24 * unwind : 0) : t.returnRate + 10 * unwind
+    this.steering = damp(this.steering, turn, rate, dt)
     this.throttle = damp(this.throttle, gas && !stop ? 1 : 0, gas ? 10 : 20, dt)
     this.braking = (stop && forward > 0.1) || (gas && forward < -0.1)
     if (speed > (t.shiftAt[this.gear - 1] ?? Infinity)) {
@@ -372,7 +379,7 @@ export class Drive {
     const grip =
       this.spec.grip *
       this.surfaceGrip *
-      (off ? 0.59 : burst ? 1.6 : 1) *
+      (off ? (steeringAway ? 1 : 0.59) : burst ? 1.6 : 1) *
       (1 - 0.18 * this.landingLoad - this.disturbed * 0.6)
     let limit = t.nitroSpeed
     if (burst) {
@@ -443,7 +450,10 @@ export class Drive {
       -grip / (speed + 1),
       grip / (speed + 1),
     )
-    let yawRate = damp(omega, yawTarget, grounded ? 12 : 1, dt)
+    let yawRate = damp(omega, yawTarget, turn * omega > 0 && turn * yawTarget < 0 ? 24 : 12, dt)
+    // A nose pinned to a rail has no forward speed to generate steering torque.
+    if (steeringAway && gas && !stop && this.speed < 6 && turn * Math.sin(this.yaw - r.yaw) > 0.1)
+      yawRate = damp(omega, -turn * 2.4, 16, dt)
     let side = clamp(-lateral * t.lateralGrip - yawRate * forward * 0.82, -grip * 1.3, grip * 1.3)
     let longitudinal = accel
     if (this.drift > 0 && forward > 1) {

@@ -1,6 +1,7 @@
 import { progress } from './boot.ts'
 import { Launch } from './skills.ts'
 import { Controls, setupFullscreen } from './controls.ts'
+import { AutoResolution } from './resolution.ts'
 import { lens, weather, wetRoad, wetness } from './weather.ts'
 import { artwork } from './art.ts'
 import { displays, startLights } from './displays.ts'
@@ -60,9 +61,11 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-let high = !touch
+const resolution = new AutoResolution()
+let quality = touch ? 'Auto' : 'High'
+let high = quality === 'High'
 renderer.shadowMap.enabled = high
-if (!high) get('quality').textContent = 'Graphics · Low'
+get('quality').textContent = 'Graphics · ' + quality
 renderer.shadowMap.type = T.PCFShadowMap
 const map = get('map') as HTMLCanvasElement,
   edges = get('edges')
@@ -104,8 +107,9 @@ function setLight(value: number) {
   dirty = true
 }
 get('quality').onclick = () => {
-  high = !high
-  get('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Low')
+  quality = high ? 'Low' : quality === 'Low' ? 'Auto' : 'High'
+  high = quality === 'High'
+  get('quality').textContent = 'Graphics · ' + quality
   renderer.shadowMap.enabled = high
   resize()
 }
@@ -114,8 +118,10 @@ renderer.toneMappingExposure = 1.02
 let dirty = true
 function resize() {
   dirty = true
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, (high ? 1920 : 1152) / Math.max(innerWidth, innerHeight)))
-  renderer.setSize(innerWidth, innerHeight, false)
+  const ratio = quality === 'Auto'
+    ? resolution.ratio(innerWidth, innerHeight, devicePixelRatio)
+    : Math.min(devicePixelRatio, 1.5, (high ? 1920 : 1152) / Math.max(innerWidth, innerHeight))
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   chase.camera.aspect = innerWidth / innerHeight
 }
 resize()
@@ -179,9 +185,10 @@ const charge = get('charge'),
   position = get('position'),
   drift = get('drift'),
   lines = get('lines')
-for (let i = 0; i < 36; i++) {
+const rayCount = touch ? 18 : 36
+for (let i = 0; i < rayCount; i++) {
   const streak = document.createElement('span')
-  streak.style.transform = 'rotate(' + (i * 10 + Math.random() * 5) + 'deg)'
+  streak.style.transform = 'rotate(' + (i * (360 / rayCount) + Math.random() * 5) + 'deg)'
   streak.style.animationDelay = -Math.random() * 0.45 + 's'
   lines.append(streak)
 }
@@ -306,6 +313,7 @@ function start(next = 'playing') {
   chase.cinema = false
   document.body.classList.remove('cinema', 'intro')
   time.parentElement!.hidden = run.name === 'cruise'
+  mapTick = -Infinity
   gate.parentElement!.hidden = run.continuous
   get('timerLabel').textContent = run.racing ? 'Race time' : eventSelect.selectedOptions[0].text
   get('delta').textContent = ''
@@ -330,15 +338,14 @@ T.DefaultLoadingManager.onLoad = () => {
   dirty = true
   car.sampled = -999
 }
-progress(4, 'Preparing shaders…')
 const distant = loadCars(false)
-car.root.visible = false
-renderer.setRenderTarget(car.probe.renderTarget as T.WebGLCubeRenderTarget)
-renderer.compile(car.flares[0], chase.camera, scene)
-renderer.setRenderTarget(null)
-car.root.visible = true
-await renderer.compileAsync(fleet, chase.camera, scene)
-loadSounds(false)
+if (high) {
+  car.root.visible = false
+  renderer.setRenderTarget(car.probe.renderTarget as T.WebGLCubeRenderTarget)
+  renderer.compile(car.flares[0], chase.camera, scene)
+  renderer.setRenderTarget(null)
+  car.root.visible = true
+}
 const atlas = get('atlas') as HTMLDialogElement
 let resumeMap = false
 function toggleMap() {
@@ -368,7 +375,7 @@ const needle = get('needle'),
   rpm = get('rpm'),
   gear = get('gear'),
   bar = get('power'),
-  ability = get('ability')
+  ability = get('ability') as HTMLButtonElement
 window.addEventListener('keydown', (e) => {
   if (action.disabled || e.repeat || shop?.dialog.open || mode === 'start') return
   if (mode === 'finishCam') {
@@ -395,7 +402,7 @@ window.addEventListener('keydown', (e) => {
   if (['KeyC', 'KeyV', 'Enter', 'KeyQ', 'KeyR'].includes(e.code)) command(e.code)
   else if (input.set(e.code, e.code, e.timeStamp)) flip()
 })
-function command(code: string) {
+function command(code: string, tap = false) {
   if (mode !== 'playing') return
   if (code === 'KeyC' || code === 'KeyV') {
     if (code === 'KeyC') {
@@ -410,7 +417,7 @@ function command(code: string) {
   }
   if (code === 'KeyQ' && !launch.remaining && !drive.wreck) {
     if (drive.skills.burst) drive.skills.burst = 0
-    else if (!drive.movingBackward && !input.brake && drive.skills.activate() && sound && sfx)
+    else if (!drive.movingBackward && !input.brake && drive.skills.activate(tap) && sound && sfx)
       audio?.burst()
   }
   if (code === 'KeyR' && !launch.remaining) drive.recover()
@@ -424,7 +431,7 @@ get('camera').onclick = () => command('KeyC')
 get('recover').onclick = () => command('KeyR')
 get('skip').onclick = () => command('Enter')
 get('results').onclick = () => screen('finished')
-ability.onclick = () => command('KeyQ')
+ability.onclick = () => command('KeyQ', touch)
 window.addEventListener('keyup', (e) => input.set(e.code, '', e.timeStamp))
 document.addEventListener('visibilitychange', () => {
   last = performance.now()
@@ -449,9 +456,13 @@ drive.onRecover = () => {
   }
   snap = true
 }
+let mapTick = -Infinity
 function updateHUD() {
   const { chain } = run
-  if (!chase.cinema) minimap(map, drive, traffic, rivals)
+  if (!chase.cinema && (!touch || drive.ticks < mapTick || drive.ticks - mapTick >= 3)) {
+    minimap(map, drive, traffic, rivals)
+    mapTick = drive.ticks
+  }
   if (!run.continuous) {
     const distance = wrap(gates[drive.nextGate] - drive.index) * 2
     get('distance').textContent = distance + ' M'
@@ -507,10 +518,11 @@ function updateHUD() {
   const power = drive.skills.burst ? drive.skills.burst / 2.7 : drive.skills.energy
   bar.style.transform = 'scaleX(' + power / 100 + ')'
   ability.classList.toggle('full', power === 100 || !!drive.skills.burst)
+  ability.disabled = !drive.skills.burst && power < 100
   ability.querySelector('b')!.textContent = drive.skills.burst
     ? (touch ? 'CANCEL' : 'Q · CANCEL')
     : power === 100
-      ? 'READY'
+      ? (touch ? 'TAP!' : 'READY')
       : Math.round(power) + '%'
   get('skip').hidden = launch.remaining <= 60
   const ready = launch.remaining
@@ -533,6 +545,10 @@ function updateHUD() {
   }
 }
 function frame(now: number) {
+  if (quality === 'Auto' && mode === 'start' && !dirty && now - last < 32) {
+    requestAnimationFrame(frame)
+    return
+  }
   const elapsed = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (document.hidden) return requestAnimationFrame(frame)
@@ -541,6 +557,7 @@ function frame(now: number) {
     return
   }
   dirty = false
+  if (quality === 'Auto' && mode === 'playing' && !launch.remaining && resolution.sample(elapsed)) resize()
   const { chain } = run
   if (mode === 'playing') acc += raceTime.advance(elapsed)
   const stepped = acc >= dt
@@ -672,10 +689,23 @@ function frame(now: number) {
   renderer.render(scene, chase.camera)
   requestAnimationFrame(frame)
 }
+// Show the real lobby while the remaining vehicles and shaders warm up.
+selectEvent()
+const startLabel = action.textContent
+action.textContent = 'Preparing…'
+fleet.visible = false
 last = performance.now()
 frame(last)
-await distant
-progress(5, 'Ready')
+progress(4, 'Preparing shaders…')
+const loader = get('loading')
+loader.classList.add('reveal')
 await new Promise(requestAnimationFrame)
-selectEvent()
+const reveal = Promise.allSettled(get('loadTitle').getAnimations().map((animation) => animation.finished))
+loadSounds(false)
+await distant
+await renderer.compileAsync(fleet, chase.camera, scene)
+fleet.visible = true
+await reveal
+progress(5, 'Ready')
+action.textContent = startLabel
 action.disabled = false

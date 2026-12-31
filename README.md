@@ -60,9 +60,11 @@ Choose a car, paint, plate, weather and graphics quality on the grid. Use Tab to
 
 ## Controls
 
-Phones and tablets start with touch controls and Low graphics. On a touchscreen laptop, touch the screen to bring up the buttons. Use **Touch** in the main or pause menu to override detection. Keyboard controls stay active.
+Phones and tablets start with touch controls and **Auto** graphics. Auto adjusts 3D resolution to frame rate and keeps the controls sharp. Choose **High** for shadows and reflections or **Low** for a fixed lower resolution. On a touchscreen laptop, touch the screen to bring up the buttons. Use **Touch** in the main or pause menu to override detection. Keyboard controls stay active.
 
-Steer with your left thumb. Hold **Gas** with your right thumb and slide to **Drift** or **Nitro** to keep accelerating. Hold **Brake** to slow down or double-tap it within 320 ms for a 360° barrel roll. The flip is visual and leaves collisions and scoring unchanged. Tap the Skyburst meter when charged or tap the map to see the route.
+Steer with your left thumb. Slide off the arrows to straighten up. Hold **Gas** with your right thumb and slide to **Drift** or **Nitro** to keep accelerating. If you meet a barrier, hold Gas and steer away. Hold **Brake** to slow down or double-tap it within 320 ms for a 360° barrel roll. The flip is visual and leaves collisions and scoring unchanged.
+
+**Skyburst** is the special move above the arrows. Charge it with clean passes, completed drifts of at least 15 m or clean landings. When the button turns gold, tap once for automatic thrust. Tap again or brake to cancel. Tap the map to see the route.
 
 Use **Fullscreen** in the menu or the corners icon during play. If the browser blocks fullscreen, try adding the game to your home screen. The game fits portrait and landscape.
 

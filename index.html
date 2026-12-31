@@ -61,7 +61,8 @@
             ><span>Garage <strong></strong></span>
           </button>
         </div>
-        <p id="tip">Double-tap Brake for a 360° flip. Tap the map for the route.</p>
+        <p id="tip">Hold Gas and steer with the arrows. Double-tap Brake to flip.<br />
+          At 100%, tap Skyburst above the arrows for a special boost.</p>
       </section>
       <section id="recap">
         <canvas id="resultQR" width="768" height="768" aria-label="Your QR image" hidden></canvas>
@@ -104,10 +105,23 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg>
           </button>
         </div>
-        <div>
-          <button data-key="Space">Drift</button><button data-key="ShiftLeft">Nitro</button>
-          <button data-key="KeyS" aria-description="Double-tap for a 360 degree flip">Brake</button>
-          <button data-key="KeyW">Gas</button>
+        <div class="pedals">
+          <button data-key="Space">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21C-1 14 18 15 9 7M11 21C6 14 25 15 16 7M5 7l4-5 5 3"/></svg>
+            Drift
+          </button>
+          <button data-key="ShiftLeft">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 19 8-6 8 6M4 11l8-6 8 6"/></svg>
+            Nitro
+          </button>
+          <button data-key="KeyS" aria-description="Double-tap for a 360 degree flip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+            Brake
+          </button>
+          <button data-key="KeyW">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M3 13l9-9 9 9"/></svg>
+            Gas
+          </button>
         </div>
       </div>
       <div id="hud">
@@ -121,7 +135,7 @@
           height="320"
           aria-label="Open full circuit map"
         ></canvas>
-        <button id="ability">
+        <button id="ability" aria-description="Charge with four skill links. Tap to activate or cancel.">
           <small><kbd>Q</kbd> SKYBURST <b></b></small>
           <span><span id="power"></span></span>
         </button>
@@ -232,13 +246,13 @@
             Steer off a left ramp for a spin. Tap Drift (Space) near takeoff or landing for Perfect Flow.
             Double-tap Brake (S or ↓) for a 360° flip on any road.
           </p>
-          <p>Earn four skill links, then tap SKYBURST or press Q. Hold Gas for thrust.</p>
+          <p>Chain four drifts, clean passes or landings to charge Skyburst. Tap it above the arrows or press Q. Brake to cancel.</p>
           <button id="closeMap">Back to race</button>
         </section>
       </dialog>
     </main>
     <dialog id="loading" aria-labelledby="loadTitle">
-      <strong id="loadTitle">SKYBANNER</strong>
+      <strong id="loadTitle">SKY<b>BANNER</b></strong>
       <progress max="5" value="0" aria-label="Game loading"></progress>
       <span role="status">Loading engine…</span>
       <button hidden onclick="location.reload()">Retry</button>

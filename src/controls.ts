@@ -8,7 +8,8 @@ export class Controls {
   private brakeAt = -Infinity
   private buttons?: NodeListOf<HTMLButtonElement>
 
-  get gas() { return this.held.has('KeyW') }
+  private pedalAssist = false
+  get gas() { return this.pedalAssist || this.held.has('KeyW') }
   get brake() { return this.held.has('KeyS') }
   get turn() { return +this.held.has('KeyD') - +this.held.has('KeyA') }
   get drift() { return this.held.has('Space') }
@@ -18,16 +19,19 @@ export class Controls {
   set(source: number | string, code: string, now: number, tap = true) {
     if (!code && !this.sources.has(source)) return false
     const braking = this.brake
-    if (code) this.sources.set(source, bindings[code] ?? code)
+    // A finger between buttons is neutral until it slides onto the next button.
+    if (code || !tap) this.sources.set(source, bindings[code] ?? code)
     else this.sources.delete(source)
     this.held.clear()
+    this.pedalAssist = false
     for (const [id, key] of this.sources) {
       this.held.add(key)
-      if (typeof id === 'number' && (key === 'Space' || key === 'ShiftLeft')) this.held.add('KeyW')
+      if (typeof id === 'number' && (key === 'Space' || key === 'ShiftLeft')) this.pedalAssist = true
     }
     if (this.buttons)
       for (const button of this.buttons)
         button.classList.toggle('held', this.held.has(button.dataset.key!))
+    if (!tap && braking && !this.brake) this.brakeAt = -Infinity
     if (!this.brake || braking) return false
     const flip = tap && now - this.brakeAt <= 320
     this.brakeAt = tap && !flip ? now : -Infinity
@@ -52,8 +56,8 @@ export class Controls {
     }
     pad.onpointermove = (event) => {
       if (!this.sources.has(event.pointerId) || !pad.hasPointerCapture(event.pointerId)) return
-      const key = keyAt(document.elementFromPoint(event.clientX, event.clientY))
-      if (key && key !== this.sources.get(event.pointerId)) {
+      const key = keyAt(document.elementFromPoint(event.clientX, event.clientY)) ?? ''
+      if (key !== this.sources.get(event.pointerId)) {
         this.set(event.pointerId, key, event.timeStamp, false)
       }
     }
